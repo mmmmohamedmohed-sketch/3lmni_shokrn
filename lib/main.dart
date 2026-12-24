@@ -58,12 +58,12 @@ class _MainWebScreenState extends State<MainWebScreen> {
         onNavigationRequest: (req) {
           final uri = Uri.tryParse(req.url), u = req.url.toLowerCase();
           if (uri == null) return NavigationDecision.prevent;
-          const bad = ['google', 'doubleclick', 'adservice', 'popads', 'forex', 'article', 'subscribe', 'register', 'login', 'whatsapp', 'telegram', 'facebook', 'twitter', 'instagram', 'youtube', 'apk', 'redirect', 'out', 'go', 'click'];
+          const bad = ['doubleclick', 'adservice', 'popads', 'popcash', 'propellerads', 'forex', 'adsterra', 'onclickads'];
           if (bad.any(u.contains)) return NavigationDecision.prevent;
-          if (uri.host.contains(_host) || u.endsWith('.mp4') || u.endsWith('.m3u8') || u.contains('/embed/') || u.contains('/player/')) {
-            return NavigationDecision.navigate;
+          if (req.isMainFrame && !uri.host.contains(_host)) {
+            return NavigationDecision.prevent;
           }
-          return NavigationDecision.prevent;
+          return NavigationDecision.navigate;
         },
       ))
       ..loadRequest(Uri.parse(_tabs[0]['u']!));
@@ -72,24 +72,12 @@ class _MainWebScreenState extends State<MainWebScreen> {
   Future<void> _clean() async {
     const js = '''
       (function(){
-        window.open=()=>null; window.alert=()=>null; window.confirm=()=>false;
+        window.open = () => null;
         if(!document.getElementById('fx')){
-          var s=document.createElement('style'); s.id='fx';
-          s.innerHTML=`header,nav,footer,aside,.header,.footer,.navbar,#header,#footer,.copyright,.top-bar,.bottom-nav,.bottom-menu,.mobile-nav,.menu-bar,ul.menu,.navigation,.tabs-nav,.social-links,a[href*="subscribe"],a[href*="register"],a[href*="login"],.ads,.ad-box,.banner,ins,[id*="ad"],[class*="ad-"],[class*="popup"],[id*="popup"],[class*="modal"]{display:none!important;height:0!important;opacity:0!important;pointer-events:none!important}body,html{background:#0F1014!important;padding:0!important;margin:0!important;overflow-x:hidden!important}::-webkit-scrollbar{display:none!important}`;
+          var s = document.createElement('style'); s.id = 'fx';
+          s.innerHTML = `header, nav, footer, .header, .footer, .navbar, #header, #footer, .bottom-nav, .mobile-nav, ul.menu, a[href*="subscribe"], .ads, .ad-box, ins { display: none !important; } body, html { background: #0F1014 !important; padding: 0 !important; margin: 0 !important; } ::-webkit-scrollbar { display: none !important; }`;
           document.head.appendChild(s);
         }
-        function rm(){
-          document.querySelectorAll('div,nav,header,footer,section,ul').forEach(e=>{
-            if(!e.querySelector('video,iframe') && ['fixed','sticky'].includes(getComputedStyle(e).position)) e.remove();
-          });
-          document.querySelectorAll('a').forEach(a=>{
-            var h=(a.getAttribute('href')||'').toLowerCase();
-            if(a.target==='_blank'||h.includes('subscribe')||(h.includes('http')&&!h.includes('$_host'))){
-              a.removeAttribute('target'); a.onclick=e=>{e.preventDefault();return false;};
-            }
-          });
-        }
-        rm(); setInterval(rm,800);
       })();
     ''';
     try { await _ctrl.runJavaScript(js); } catch (_) {}
