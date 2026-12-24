@@ -43,7 +43,7 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
       _isolating = true;
     });
     await MoviesEngine.instance.activateQualityAndIsolate(idx);
-    await Future.delayed(const Duration(milliseconds: 950));
+    await Future.delayed(const Duration(milliseconds: 250));
     if (mounted) {
       setState(() => _isolating = false);
     }
@@ -65,11 +65,7 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
             children: [
               const Text(
                 'اختر الجودة أو السيرفر',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               Flexible(
@@ -92,9 +88,7 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
                           fontWeight: active ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
-                      trailing: active
-                          ? const Icon(Icons.check_circle, color: FoxTheme.foxOrange)
-                          : null,
+                      trailing: active ? const Icon(Icons.check_circle, color: FoxTheme.foxOrange) : null,
                       onTap: () {
                         Navigator.pop(context);
                         _switchQuality(s.index);
@@ -136,10 +130,7 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
                   children: [
                     CircularProgressIndicator(color: FoxTheme.foxOrange),
                     SizedBox(height: 12),
-                    Text(
-                      'جاري تجهيز البث بأعلى جودة...',
-                      style: TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
+                    Text('جاري تجهيز المشغل...', style: TextStyle(color: Colors.white70, fontSize: 14)),
                   ],
                 ),
               ),
@@ -178,9 +169,7 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: FoxTheme.foxOrange,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         icon: const Icon(Icons.tune, size: 16, color: Colors.white),
                         label: const Text(
