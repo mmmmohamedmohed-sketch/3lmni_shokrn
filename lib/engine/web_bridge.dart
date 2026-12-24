@@ -91,27 +91,27 @@ class WebBridge {
   }
 
   Future<List<MovieItem>> _extractCards() async {
-    const js = '''
+    const js = r'''
       (function(){
-        var items=[], seen=new Set(), ig=/^(20\\d{2}|1080p|720p|480p|360p|HD|WEB-DL|Blu-ray|مترجم|مدبلج|فيلم)$/i;
+        var items=[], seen=new Set(), ig=/^(20\d{2}|1080p|720p|480p|360p|HD|WEB-DL|Blu-ray|مترجم|مدبلج|فيلم)$/i;
         document.querySelectorAll('a[href*="/movie/"],a[href*="/watch/"]').forEach(function(a){
           var href=a.href; if(!href||seen.has(href)) return;
           var card=a.closest('article,div[class*="card"],div[class*="item"],div[class*="movie"],div[class*="post"]')||a.parentElement;
           var img=(card?card.querySelector('img'):null)||a.querySelector('img'); if(!img) return;
           var poster=img.getAttribute('data-src')||img.getAttribute('data-lazy-src')||img.src||''; if(!poster||poster.startsWith('data:')) return;
-          var txt=card?card.innerText:'', y=txt.match(/20\\d{2}/), q=txt.match(/(1080p|720p|480p|WEB-DL|Blu-ray|HDCAM|HD)/i);
+          var txt=card?card.innerText:'', y=txt.match(/20\d{2}/), q=txt.match(/(1080p|720p|480p|WEB-DL|Blu-ray|HDCAM|HD)/i);
           var title='';
           var els=card?Array.from(card.querySelectorAll('h1,h2,h3,h4,p,span,div')):[];
           for(var el of els){
             if(el.children.length===0){
               var t=(el.innerText||'').trim();
-              if(t.length>=2 && !ig.test(t) && !/^\\d+(\\.\\d+)?$/.test(t)){ title=t; break; }
+              if(t.length>=2 && !ig.test(t) && !/^\d+(\.\d+)?$/.test(t)){ title=t; break; }
             }
           }
           if(!title) title=(img.alt||a.title||'').replace(/مشاهدة|فيلم|مترجم|اون لاين/g,'').trim();
           if(!title||title.length<2) return;
           seen.add(href);
-          items.push({title:title.split('\\n')[0].trim(),poster:poster,url:href,year:y?y[0]:'2026',quality:q?q[0].toUpperCase():'1080P'});
+          items.push({title:title.split('\n')[0].trim(),poster:poster,url:href,year:y?y[0]:'2026',quality:q?q[0].toUpperCase():'1080P'});
         });
         return JSON.stringify(items);
       })();
@@ -126,7 +126,7 @@ class WebBridge {
 
   Future<Map<String, dynamic>> loadDetailsAndServers(String url) async {
     await _go(url);
-    const js = '''
+    const js = r'''
       (function(){
         window.open=()=>null;
         var w=Array.from(document.querySelectorAll('a,button')).find(e=>(e.innerText||'').includes('مشاهدة')||(e.href||'').includes('/watch/'));
@@ -135,7 +135,7 @@ class WebBridge {
         document.querySelectorAll('button,li,a,div[data-src],div[data-url]').forEach(function(b){
           var t=(b.innerText||'').trim();
           if(/^(1080p|720p|480p|360p|UQload|Abyss|Vidmoly|Anafast|VidSpeed|MP4Plus|Vidara|Byse|Vidoba|سيرفر)/i.test(t)&&t.length<25){
-            b.setAttribute('data-fox-srv',idx); srvs.push({name:t.replace(/\\n/g,' '),index:idx}); idx++;
+            b.setAttribute('data-fox-srv',idx); srvs.push({name:t.replace(/\n/g,' '),index:idx}); idx++;
           }
         });
         var d=document.querySelector('p,[class*="story"],[class*="desc"],[class*="synopsis"]');
