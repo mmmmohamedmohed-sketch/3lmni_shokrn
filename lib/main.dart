@@ -26,18 +26,12 @@ class MainWebScreen extends StatefulWidget {
 
 class _MainWebScreenState extends State<MainWebScreen> {
   late final WebViewController _ctrl;
-  int _idx = 0;
+  int _idx = 1;
   bool _load = true, _srch = false, _full = false;
   final _sCtrl = TextEditingController();
 
-  static const _host = 'cimanow.cc', _base = 'https://$_host';
-  late final _tabs = [
-    {'t': 'الرئيسية', 'u': '$_base/home/'},
-    {'t': 'الأفلام', 'u': '$_base/category/${Uri.encodeComponent('الافلام')}/'},
-    {'t': 'الأحدث', 'u': '$_base/${Uri.encodeComponent('الاحدث')}/'},
-    {'t': 'المسلسلات', 'u': '$_base/category/${Uri.encodeComponent('المسلسلات')}/'},
-    {'t': 'اشتراك', 'u': ''},
-  ];
+  static const _host = 'qfilm.tv', _base = 'https://$_host';
+  static const _moviesUrl = '$_base/movies';
 
   @override
   void initState() {
@@ -58,7 +52,7 @@ class _MainWebScreenState extends State<MainWebScreen> {
         onNavigationRequest: (req) {
           final uri = Uri.tryParse(req.url), u = req.url.toLowerCase();
           if (uri == null) return NavigationDecision.prevent;
-          const bad = ['doubleclick', 'adservice', 'popads', 'popcash', 'propellerads', 'forex', 'adsterra', 'onclickads'];
+          const bad = ['doubleclick', 'adservice', 'popads', 'popcash', 'propellerads', 'forex', 'adsterra', 'onclickads', 'exoclick', 'juicyads', 'trafficjunky'];
           if (bad.any(u.contains)) return NavigationDecision.prevent;
           if (req.isMainFrame && !uri.host.contains(_host)) {
             return NavigationDecision.prevent;
@@ -66,18 +60,37 @@ class _MainWebScreenState extends State<MainWebScreen> {
           return NavigationDecision.navigate;
         },
       ))
-      ..loadRequest(Uri.parse(_tabs[0]['u']!));
+      ..loadRequest(Uri.parse(_moviesUrl));
   }
 
   Future<void> _clean() async {
     const js = '''
       (function(){
-        window.open = () => null;
+        window.open = function() { return null; };
         if(!document.getElementById('fx')){
           var s = document.createElement('style'); s.id = 'fx';
-          s.innerHTML = `header, nav, footer, .header, .footer, .navbar, #header, #footer, .bottom-nav, .mobile-nav, ul.menu, a[href*="subscribe"], .ads, .ad-box, ins { display: none !important; } body, html { background: #0F1014 !important; padding: 0 !important; margin: 0 !important; } ::-webkit-scrollbar { display: none !important; }`;
+          s.innerHTML = `header, nav, footer, .header, .footer, .navbar, #header, #footer, .bottom-nav, .mobile-nav, ul.menu, a[href*="subscribe"], .ads, .ad-box, ins, [id*="ad-"], [class*="ad-"], [class*="popup"] { display: none !important; } body, html { background: #0F1014 !important; padding: 0 !important; margin: 0 !important; } ::-webkit-scrollbar { display: none !important; }`;
           document.head.appendChild(s);
         }
+        function killOverlays() {
+          document.querySelectorAll('div, a, span').forEach(function(el) {
+            if (el.querySelector('video, iframe') || el.tagName === 'VIDEO' || el.tagName === 'IFRAME') return;
+            var st = window.getComputedStyle(el);
+            var z = parseInt(st.zIndex) || 0;
+            if ((st.position === 'fixed' || st.position === 'absolute') && z > 999 && (st.opacity === '0' || st.backgroundColor === 'transparent' || st.backgroundColor === 'rgba(0, 0, 0, 0)')) {
+              el.remove();
+            }
+            if (el.tagName === 'A' && el.target === '_blank') {
+              el.removeAttribute('target');
+              var h = (el.getAttribute('href') || '').toLowerCase();
+              if (h.startsWith('http') && !h.includes('$_host')) {
+                el.onclick = function(e) { e.preventDefault(); e.stopPropagation(); return false; };
+              }
+            }
+          });
+        }
+        killOverlays();
+        setInterval(killOverlays, 700);
       })();
     ''';
     try { await _ctrl.runJavaScript(js); } catch (_) {}
@@ -85,7 +98,7 @@ class _MainWebScreenState extends State<MainWebScreen> {
 
   void _tap(int i) {
     setState(() { _idx = i; _srch = false; });
-    if (_tabs[i]['u']!.isNotEmpty) _ctrl.loadRequest(Uri.parse(_tabs[i]['u']!));
+    if (i == 1) _ctrl.loadRequest(Uri.parse(_moviesUrl));
   }
 
   void _search(String q) {
@@ -123,7 +136,7 @@ class _MainWebScreenState extends State<MainWebScreen> {
           backgroundColor: const Color(0xFF16181F),
           elevation: 0,
           title: _srch
-              ? TextField(controller: _sCtrl, autofocus: true, style: const TextStyle(color: Colors.white), textInputAction: TextInputAction.search, onSubmitted: _search, decoration: const InputDecoration(hintText: 'ابحث عن فيلم أو مسلسل...', hintStyle: TextStyle(color: Colors.white54), border: InputBorder.none))
+              ? TextField(controller: _sCtrl, autofocus: true, style: const TextStyle(color: Colors.white), textInputAction: TextInputAction.search, onSubmitted: _search, decoration: const InputDecoration(hintText: 'ابحث عن فيلم...', hintStyle: TextStyle(color: Colors.white54), border: InputBorder.none))
               : const Row(children: [Icon(Icons.movie_filter, color: Color(0xFFE50914)), SizedBox(width: 8), Text('FOX MOVIE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2))]),
           actions: [
             IconButton(icon: Icon(_srch ? Icons.close : Icons.search, color: Colors.white), onPressed: () => setState(() { if (_srch) _sCtrl.clear(); _srch = !_srch; })),
