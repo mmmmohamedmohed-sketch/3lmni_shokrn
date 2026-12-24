@@ -46,6 +46,12 @@ class MoviesEngine {
     _loader = Completer<void>();
     await controller.loadRequest(Uri.parse(url));
     await _loader!.future.timeout(const Duration(seconds: 7), onTimeout: () {});
+    // إجبار الصفحة على التمرير لأسفل لتحميل كل البطاقات والصور المخفية (Lazy Load / AJAX)
+    try {
+      await controller.runJavaScript('window.scrollTo(0, document.body.scrollHeight);');
+      await Future.delayed(const Duration(milliseconds: 500));
+      await controller.runJavaScript('window.scrollTo(0, 0);');
+    } catch (_) {}
   }
 
   Future<List<MovieItem>> fetchMoviesPage({int page = 1}) async {
@@ -55,32 +61,16 @@ class MoviesEngine {
   }
 
   Future<List<MovieItem>> searchMovies(String query) async {
-    await _go(moviesUrl);
-    final safeQ = jsonEncode(query.trim());
-    final js = '''
-      (function() {
-        var inp = document.querySelector('input[type="search"], input[name="s"], input[name="search"], input[placeholder*="بحث"]');
-        if (inp) {
-          inp.value = $safeQ;
-          inp.dispatchEvent(new Event('input', { bubbles: true }));
-          inp.dispatchEvent(new Event('change', { bubbles: true }));
-          var f = inp.closest('form');
-          if (f) { f.submit(); return 'ok'; }
-          var b = document.querySelector('button[type="submit"], .search-btn, [class*="search"] button');
-          if (b) { b.click(); return 'ok'; }
-        }
-        return 'no';
-      })();
-    ''';
-    try {
-      final res = await controller.runJavaScriptReturningResult(js);
-      if (res.toString().contains('no')) {
-        await _go('$moviesUrl?search=${Uri.encodeComponent(query.trim())}');
-      } else {
-        await Future.delayed(const Duration(milliseconds: 800));
-      }
-    } catch (_) {}
-    return _parseCards();
+    final encoded = Uri.encodeComponent(query.trim());
+    // البحث المباشر في رابط البحث الشامل للموقع ليجلب كل الأجزاء فوراً
+    await _go('$moviesUrl?search=$encoded');
+    var list = await _parseCards();
+    if (list.length <= 1) {
+      await _go('$baseUrl/?s=$encoded');
+      final fallbackList = await _parseCards();
+      if (fallbackList.length > list.length) list = fallbackList;
+    }
+    return list;
   }
 
   Future<List<MovieItem>> _parseCards() async {
