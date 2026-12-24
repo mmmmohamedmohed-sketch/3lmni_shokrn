@@ -48,7 +48,6 @@ class _MoviesScreenState extends State<MoviesScreen> {
     _appendUnique(res);
     setState(() => _loading = false);
 
-    // إذا كان عدد الأفلام قليلاً ولا يملأ الشاشة، اسحب الصفحات التالية تلقائياً
     while (mounted && !_isSearchMode && _movies.length < 15 && _page < 5) {
       _page++;
       final more = await MoviesEngine.instance.fetchMoviesPage(page: _page);
