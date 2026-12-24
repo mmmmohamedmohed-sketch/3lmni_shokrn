@@ -1,5 +1,5 @@
 name: fox_movie
-description: تطبيق Fox Movie لعرض ومشاهدة الأفلام.
+description: Fox Movie Streaming App
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -9,16 +9,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.2.1
-  cached_network_image: ^3.3.1
-  video_player: ^2.8.6
-  chewie: ^1.8.1
-  webview_flutter: ^4.7.0
+  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
+  flutter_lints: ^4.0.0
 
 flutter:
   uses-material-design: true
