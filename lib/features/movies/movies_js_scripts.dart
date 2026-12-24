@@ -20,18 +20,20 @@ class MoviesJsScripts {
         var y = txt.match(/20\d{2}/);
         var q = txt.match(/(1080p|720p|480p|WEB-DL|Blu-ray|HDCAM|HD)/i);
 
-        var title = (img.alt || a.title || '').replace(/مشاهدة|فيلم|مترجم|اون لاين|كامل|بجودة/g, '').trim();
-        if (!title || ig.test(title) || title.length < 2) {
-          var els = card ? Array.from(card.querySelectorAll('h1, h2, h3, h4, p, div')) : [];
-          for (var el of els) {
-            if (el.children.length === 0) {
-              var t = (el.innerText || '').trim();
-              if (t.length >= 2 && !ig.test(t) && !/^\d+(\.\d+)?$/.test(t) && !t.includes(':')) {
-                title = t;
-                break;
-              }
+        // الأولوية للنص الحقيقي داخل البطاقة تماماً كما في النسخة الناجحة مع استبعاد الشارات
+        var title = '';
+        var els = card ? Array.from(card.querySelectorAll('h1, h2, h3, h4, p, div, span')) : [];
+        for (var el of els) {
+          if (el.children.length === 0) {
+            var t = (el.innerText || '').trim();
+            if (t.length >= 2 && !ig.test(t) && !/^\d+(\.\d+)?$/.test(t) && !t.includes(':')) {
+              title = t;
+              break;
             }
           }
+        }
+        if (!title || ig.test(title)) {
+          title = (img.alt || a.title || '').replace(/مشاهدة|فيلم|مترجم|اون لاين|كامل|بجودة/g, '').trim();
         }
         if (!title || title.length < 2) return;
 
