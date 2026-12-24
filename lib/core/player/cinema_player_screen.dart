@@ -22,31 +22,41 @@ class CinemaPlayerScreen extends StatefulWidget {
 }
 
 class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
-  late int _currentIdx;
+  late int _currentListPos;
   bool _isolating = true;
 
   @override
   void initState() {
     super.initState();
-    _currentIdx = widget.initialServerIndex;
+    _currentListPos = widget.servers.indexWhere((s) => s.index == widget.initialServerIndex);
+    if (_currentListPos == -1) _currentListPos = 0;
+
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    _switchQuality(_currentIdx);
+    _activateCurrent();
   }
 
-  Future<void> _switchQuality(int idx) async {
-    setState(() {
-      _currentIdx = idx;
-      _isolating = true;
-    });
-    await MoviesEngine.instance.activateQualityAndIsolate(
-      idx,
-      sourceId: widget.movie.sourceId,
-    );
-    await Future.delayed(const Duration(milliseconds: 1300));
+  Future<void> _activateCurrent() async {
+    setState(() => _isolating = true);
+
+    if (widget.servers.isNotEmpty) {
+      final srv = widget.servers[_currentListPos];
+      await MoviesEngine.instance.activateQualityAndIsolate(
+        srv.index,
+        sourceId: srv.customSourceId ?? widget.movie.sourceId,
+        customUrl: srv.customUrl != widget.movie.url ? srv.customUrl : null,
+      );
+    } else {
+      await MoviesEngine.instance.activateQualityAndIsolate(
+        widget.initialServerIndex,
+        sourceId: widget.movie.sourceId,
+      );
+    }
+
+    await Future.delayed(const Duration(milliseconds: 1200));
     if (mounted) {
       setState(() => _isolating = false);
     }
@@ -78,7 +88,7 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
                   separatorBuilder: (_, __) => const Divider(color: Colors.white12),
                   itemBuilder: (_, i) {
                     final s = widget.servers[i];
-                    final active = s.index == _currentIdx;
+                    final active = i == _currentListPos;
                     return ListTile(
                       leading: Icon(
                         Icons.high_quality,
@@ -94,7 +104,8 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
                       trailing: active ? const Icon(Icons.check_circle, color: FoxTheme.foxOrange) : null,
                       onTap: () {
                         Navigator.pop(context);
-                        _switchQuality(s.index);
+                        setState(() => _currentListPos = i);
+                        _activateCurrent();
                       },
                     );
                   },
