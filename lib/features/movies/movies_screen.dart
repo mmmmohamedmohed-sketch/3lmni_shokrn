@@ -24,37 +24,28 @@ class _MoviesScreenState extends State<MoviesScreen> {
     super.initState();
     _loadInitial();
     _scrollCtrl.addListener(() {
-      if (!_isSearchMode && !_loadingMore && _scrollCtrl.position.pixels >= _scrollCtrl.position.maxScrollExtent - 350) {
+      if (!_isSearchMode && !_loadingMore && _scrollCtrl.position.pixels >= _scrollCtrl.position.maxScrollExtent - 300) {
         _loadMore();
       }
     });
   }
 
-  int _appendUnique(List<MovieItem> list) {
-    int added = 0;
+  void _appendUnique(List<MovieItem> list) {
     for (final item in list) {
       if (!_movies.any((m) => m.url == item.url)) {
         _movies.add(item);
-        added++;
       }
     }
-    return added;
   }
 
   Future<void> _loadInitial() async {
     setState(() { _loading = true; _page = 1; _isSearchMode = false; _movies.clear(); });
     final res = await MoviesEngine.instance.fetchMoviesPage(page: 1);
-    if (!mounted) return;
-    _appendUnique(res);
-    setState(() => _loading = false);
-
-    while (mounted && !_isSearchMode && _movies.length < 15 && _page < 5) {
-      _page++;
-      final more = await MoviesEngine.instance.fetchMoviesPage(page: _page);
-      if (!mounted) return;
-      final added = _appendUnique(more);
-      setState(() {});
-      if (added == 0) break;
+    if (mounted) {
+      setState(() {
+        _appendUnique(res);
+        _loading = false;
+      });
     }
   }
 
@@ -154,4 +145,3 @@ class _MoviesScreenState extends State<MoviesScreen> {
     );
   }
 }
-
