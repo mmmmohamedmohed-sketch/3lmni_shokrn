@@ -30,9 +30,33 @@ class _MoviesScreenState extends State<MoviesScreen> {
     });
   }
 
-  void _appendUnique(List<MovieItem> list) {
-    for (final item in list) {
-      if (!_movies.any((m) => m.url == item.url)) {
+  String _normalizeTitle(String t) {
+    return t.toLowerCase().replaceAll(RegExp(r'[^\w\u0600-\u06FF]'), '').trim();
+  }
+
+  // دمج الأفلام ومنع التكرار مع حفظ رابط المصدر الثاني إذا تكرر الفيلم
+  void _mergeUnique(List<MovieItem> incoming) {
+    for (final item in incoming) {
+      if (_movies.any((m) => m.url == item.url)) continue;
+
+      final normNew = _normalizeTitle(item.title);
+      final existingIdx = _movies.indexWhere((m) => _normalizeTitle(m.title) == normNew && normNew.length > 2);
+
+      if (existingIdx != -1) {
+        final existing = _movies[existingIdx];
+        if (existing.sourceId != item.sourceId && existing.secondaryUrl == null) {
+          _movies[existingIdx] = MovieItem(
+            title: existing.title,
+            poster: existing.poster,
+            url: existing.url,
+            year: existing.year,
+            quality: existing.quality,
+            sourceId: existing.sourceId,
+            secondaryUrl: item.url,
+            secondarySourceId: item.sourceId,
+          );
+        }
+      } else {
         _movies.add(item);
       }
     }
@@ -40,22 +64,29 @@ class _MoviesScreenState extends State<MoviesScreen> {
 
   Future<void> _loadInitial() async {
     setState(() { _loading = true; _page = 1; _isSearchMode = false; _movies.clear(); });
-    final res = await MoviesEngine.instance.fetchMoviesPage(page: 1);
-    if (mounted) {
-      setState(() {
-        _appendUnique(res);
-        _loading = false;
-      });
-    }
+
+    // 1. عرض أفلام الموقع الأول فوراً دون انتظار
+    final list1 = await MoviesEngine.instance.fetchFromQfilm(page: 1);
+    if (!mounted) return;
+    _mergeUnique(list1);
+    setState(() => _loading = false);
+
+    // 2. جلب أفلام الموقع الثاني (MyCima) ودمجها تلقائياً
+    final list2 = await MoviesEngine.instance.fetchFromMycima(page: 1);
+    if (!mounted || _isSearchMode) return;
+    setState(() => _mergeUnique(list2));
   }
 
   Future<void> _loadMore() async {
     setState(() => _loadingMore = true);
     _page++;
-    final res = await MoviesEngine.instance.fetchMoviesPage(page: _page);
+    final list1 = await MoviesEngine.instance.fetchFromQfilm(page: _page);
+    if (mounted) setState(() => _mergeUnique(list1));
+
+    final list2 = await MoviesEngine.instance.fetchFromMycima(page: _page);
     if (mounted) {
       setState(() {
-        _appendUnique(res);
+        _mergeUnique(list2);
         _loadingMore = false;
       });
     }
@@ -67,7 +98,7 @@ class _MoviesScreenState extends State<MoviesScreen> {
     final res = await MoviesEngine.instance.searchMovies(q);
     if (mounted) {
       setState(() {
-        _appendUnique(res);
+        _mergeUnique(res);
         _loading = false;
       });
     }
@@ -99,7 +130,7 @@ class _MoviesScreenState extends State<MoviesScreen> {
                   style: const TextStyle(color: Colors.white),
                   textInputAction: TextInputAction.search,
                   onSubmitted: _performSearch,
-                  decoration: const InputDecoration(hintText: 'ابحث عن اسم الفيلم...', hintStyle: TextStyle(color: Colors.white54, fontSize: 14), border: InputBorder.none),
+                  decoration: const InputDecoration(hintText: 'ابحث في الموقعين معاً...', hintStyle: TextStyle(color: Colors.white54, fontSize: 14), border: InputBorder.none),
                 ),
               )
             : Row(
