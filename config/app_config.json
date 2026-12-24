@@ -1,0 +1,5 @@
+{
+  "app_name": "Fox Movie",
+  "primary_host": "qfilm.tv",
+  "movies_endpoint": "https://qfilm.tv"
+}
