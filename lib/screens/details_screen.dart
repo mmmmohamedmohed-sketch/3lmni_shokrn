@@ -25,8 +25,11 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
   Future<void> _initDetails() async {
     final res = await WebBridge.instance.loadDetailsAndServers(widget.movie.url);
     if (mounted) {
+      final list = res['servers'] as List<ServerItem>;
+      // وضع جودة 1080p في أول القائمة تلقائياً
+      list.sort((a, b) => a.name.toLowerCase().contains('1080') ? -1 : 1);
       setState(() {
-        _servers = res['servers'] as List<ServerItem>;
+        _servers = list;
         _story = res['story'] as String;
         _loading = false;
       });
