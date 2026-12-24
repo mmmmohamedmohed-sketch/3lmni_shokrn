@@ -2,23 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../core/models/media_models.dart';
-import 'movies_js_scripts.dart';
+import 'sources/elif_source.dart';
+import 'sources/qfilm_source.dart';
 
 class MoviesEngine {
   static final MoviesEngine instance = MoviesEngine._();
   MoviesEngine._();
 
-  // الموقع الأول
-  static const String host1 = 'qfilm.tv';
-  static const String baseUrl1 = 'https://$host1';
-  static const String moviesUrl1 = '$baseUrl1/movies';
-
-  // الموقع الثاني
-  static const String host2 = 'w.elif.news';
-  static const String baseUrl2 = 'https://$host2';
-  static const String moviesUrl2 = '$baseUrl2/category.php?cat=movies3';
-
-  static String get baseUrl => baseUrl1;
+  static String get baseUrl1 => QfilmSource.baseUrl;
+  static String get baseUrl2 => ElifSource.baseUrl;
+  static String get baseUrl => QfilmSource.baseUrl;
 
   late final WebViewController controller;
   bool _ready = false;
@@ -42,7 +35,7 @@ class MoviesEngine {
             if (uri == null) return NavigationDecision.prevent;
             const ads = ['doubleclick', 'adservice', 'popads', 'popcash', 'propellerads', 'forex', 'adsterra', 'onclickads', 'exoclick', 'bonus'];
             if (ads.any(u.contains)) return NavigationDecision.prevent;
-            if (req.isMainFrame && !uri.host.contains(host1) && !uri.host.contains('elif.news')) {
+            if (req.isMainFrame && !uri.host.contains(QfilmSource.host) && !uri.host.contains('elif.news')) {
               return NavigationDecision.prevent;
             }
             return NavigationDecision.navigate;
@@ -58,31 +51,29 @@ class MoviesEngine {
     await _loader!.future.timeout(const Duration(seconds: 7), onTimeout: () {});
   }
 
-  // جلب ودمج الأفلام من الموقعين معاً
   Future<List<MovieItem>> fetchMoviesPage({int page = 1}) async {
     final List<MovieItem> merged = [];
 
-    // 1. السحب من الموقع الأول (qfilm)
-    final target1 = page == 1 ? moviesUrl1 : '$moviesUrl1?page=$page';
+    // 1. الموقع الأول (qfilm)
+    final target1 = page == 1 ? QfilmSource.moviesUrl : '${QfilmSource.moviesUrl}?page=$page';
     await _go(target1);
-    merged.addAll(await _parseCards(MoviesJsScripts.extractQfilmCards, 'qfilm'));
+    merged.addAll(await _parseCards(QfilmSource.extractCardsJs, QfilmSource.id));
 
-    // 2. السحب من الموقع الثاني (elif)
-    final target2 = page == 1 ? moviesUrl2 : '$moviesUrl2&page=$page';
+    // 2. الموقع الثاني (elif)
+    final target2 = page == 1 ? ElifSource.moviesUrl : '${ElifSource.moviesUrl}&page=$page';
     await _go(target2);
-    merged.addAll(await _parseCards(MoviesJsScripts.extractElifCards, 'elif'));
+    merged.addAll(await _parseCards(ElifSource.extractCardsJs, ElifSource.id));
 
     return merged;
   }
 
-  // البحث الموحد في الموقعين معاً بزر واحد
   Future<List<MovieItem>> searchMovies(String query) async {
     final List<MovieItem> results = [];
     final qTrim = query.trim();
     final safeQ = jsonEncode(qTrim);
 
     // 1. البحث في الموقع الأول
-    await _go(moviesUrl1);
+    await _go(QfilmSource.moviesUrl);
     final js1 = '''
       (function() {
         var inp = document.querySelector('input[type="search"], input[name="s"], input[name="search"], input[placeholder*="بحث"]');
@@ -101,19 +92,19 @@ class MoviesEngine {
     try {
       final res1 = await controller.runJavaScriptReturningResult(js1);
       if (res1.toString().contains('no')) {
-        await _go('$moviesUrl1?search=${Uri.encodeComponent(qTrim)}');
+        await _go('${QfilmSource.moviesUrl}?search=${Uri.encodeComponent(qTrim)}');
       } else {
         await Future.delayed(const Duration(milliseconds: 900));
       }
-      results.addAll(await _parseCards(MoviesJsScripts.extractQfilmCards, 'qfilm'));
+      results.addAll(await _parseCards(QfilmSource.extractCardsJs, QfilmSource.id));
     } catch (_) {}
 
     // 2. البحث في الموقع الثاني
-    await _go('$baseUrl2/search.php?keywords=${Uri.encodeComponent(qTrim)}');
-    var elifRes = await _parseCards(MoviesJsScripts.extractElifCards, 'elif');
+    await _go('${ElifSource.baseUrl}/search.php?keywords=${Uri.encodeComponent(qTrim)}');
+    var elifRes = await _parseCards(ElifSource.extractCardsJs, ElifSource.id);
     if (elifRes.isEmpty) {
-      await _go('$baseUrl2/?s=${Uri.encodeComponent(qTrim)}');
-      elifRes = await _parseCards(MoviesJsScripts.extractElifCards, 'elif');
+      await _go('${ElifSource.baseUrl}/?s=${Uri.encodeComponent(qTrim)}');
+      elifRes = await _parseCards(ElifSource.extractCardsJs, ElifSource.id);
     }
     results.addAll(elifRes);
 
@@ -138,17 +129,24 @@ class MoviesEngine {
     }
   }
 
-  Future<Map<String, dynamic>> loadDetailsAndServers(String url) async {
+  // استخراج السيرفرات حسب هوية المصدر (qfilm أو elif)
+  Future<Map<String, dynamic>> loadDetailsAndServers(String url, {String sourceId = 'qfilm'}) async {
     await _go(url);
+    final script = sourceId == ElifSource.id ? ElifSource.extractServersJs : QfilmSource.extractServersJs;
+
     try {
-      final res = await controller.runJavaScriptReturningResult(MoviesJsScripts.extractDetailsAndServers);
+      final res = await controller.runJavaScriptReturningResult(script);
       String raw = res.toString();
       if (raw.startsWith('"') && raw.endsWith('"')) raw = jsonDecode(raw);
       final map = jsonDecode(raw) as Map<String, dynamic>;
-      if (map['redirect'] != null) return loadDetailsAndServers(map['redirect']);
+      if (map['redirect'] != null) {
+        return loadDetailsAndServers(map['redirect'], sourceId: sourceId);
+      }
 
       final rawList = (map['servers'] as List? ?? []).map((s) => ServerItem(name: s['name'], index: s['index'])).toList();
-      rawList.sort((a, b) => _qualityPriority(a.name).compareTo(_qualityPriority(b.name)));
+      if (sourceId == QfilmSource.id) {
+        rawList.sort((a, b) => _qualityPriority(a.name).compareTo(_qualityPriority(b.name)));
+      }
       return {'servers': rawList, 'story': map['story'] ?? ''};
     } catch (_) {
       return {'servers': <ServerItem>[], 'story': ''};
@@ -164,8 +162,9 @@ class MoviesEngine {
     return 5;
   }
 
-  Future<void> activateQualityAndIsolate(int serverIndex) async {
-    final js = MoviesJsScripts.isolatePlayerScript(serverIndex);
+  // عزل المشغل حسب هوية المصدر (qfilm أو elif)
+  Future<void> activateQualityAndIsolate(int serverIndex, {String sourceId = 'qfilm'}) async {
+    final js = sourceId == ElifSource.id ? ElifSource.isolateJs(serverIndex) : QfilmSource.isolateJs(serverIndex);
     try {
       await controller.runJavaScript(js);
     } catch (_) {}
