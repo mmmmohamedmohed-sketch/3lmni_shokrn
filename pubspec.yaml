@@ -1,15 +1,18 @@
-name: fox_movie
-description: Fox Movie Streaming App
+name: fox_movie_hybrid
+description: Fox Movie Hybrid Headless WebView Application.
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: '>=3.2.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  webview_flutter: ^4.10.0
+  flutter_localizations:
+    sdk: flutter
+  webview_flutter: ^4.9.0
+  webview_flutter_android: ^3.16.7
 
 dev_dependencies:
   flutter_test:
@@ -18,4 +21,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  
+  assets:
+    - config/app_config.json
+    
