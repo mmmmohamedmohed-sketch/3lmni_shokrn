@@ -18,7 +18,8 @@ class _DetailsScreenState extends State<DetailsScreen> {
   late final WebViewController _webViewController;
   bool _isWebLoading = true;
   bool _showPlayer = false;
-  late final String _resolvedWatchUrl;
+  bool _triedFallbackSearch = false;
+  late String _resolvedWatchUrl;
 
   @override
   void initState() {
@@ -35,13 +36,32 @@ class _DetailsScreenState extends State<DetailsScreen> {
               setState(() => _isWebLoading = true);
             }
           },
-          onPageFinished: (String url) {
+          onPageFinished: (String url) async {
             if (mounted) {
               setState(() => _isWebLoading = false);
             }
+            // التحقق إذا كانت الصفحة المفتوحة هي صفحة 404 للانتقال تلقائياً لنتائج البحث
+            if (!_triedFallbackSearch) {
+              try {
+                final pageText = await _webViewController
+                    .runJavaScriptReturningResult("document.body.innerText");
+                if (pageText.toString().contains("404") ||
+                    pageText.toString().contains("غير موجوده")) {
+                  _triedFallbackSearch = true;
+                  final cleanTitle = widget.movie.name
+                      .replaceAll(RegExp(r'\(\d{4}\)'), '')
+                      .trim();
+                  final searchUrl =
+                      "${ApiConfig.egyDeadDomain}/?s=${Uri.encodeComponent(cleanTitle)}";
+                  _webViewController.loadRequest(
+                    Uri.parse(searchUrl),
+                    headers: ApiConfig.headers,
+                  );
+                }
+              } catch (_) {}
+            }
           },
           onNavigationRequest: (NavigationRequest request) {
-            // السماح بالتنقل داخل الدومين الأساسي أو مشغلات الفيديو المضمنة ومنع النوافذ المنبثقة المزعجة
             if (request.url.startsWith("http://") ||
                 request.url.startsWith("https://")) {
               return NavigationDecision.navigate;
@@ -56,10 +76,9 @@ class _DetailsScreenState extends State<DetailsScreen> {
       );
   }
 
-  // دالة تفك تشفير الـ id الموجود في بياناتك (مثل sub_L2ZpbG0v...) وتحوله إلى الرابط الفعلي على egydead1.net
   String _decodeAndBuildMovieUrl(String rawId) {
     if (rawId.trim().isEmpty) {
-      return ApiConfig.egyDeadDomain + "/";
+      return "${ApiConfig.egyDeadDomain}/";
     }
 
     try {
@@ -70,19 +89,28 @@ class _DetailsScreenState extends State<DetailsScreen> {
         cleanId = cleanId.substring(4);
       }
 
-      // فك تشفير Base64 ثم فك ترميز URI للحصول على المسار الحقيقي (مثل /film/...)
-      final String base64Decoded = utf8.decode(base64.decode(cleanId));
-      final String realPath = Uri.decodeComponent(base64Decoded);
+      int remainder = cleanId.length % 4;
+      if (remainder > 0) {
+        cleanId += '=' * (4 - remainder);
+      }
+
+      String step1 = utf8.decode(base64Decode(cleanId)).trim();
+      String realPath = Uri.decodeFull(step1).trim();
 
       if (realPath.startsWith("http://") || realPath.startsWith("https://")) {
-        return realPath;
+        return Uri.encodeFull(realPath);
       }
-      return ApiConfig.egyDeadDomain +
-          (realPath.startsWith("/") ? realPath : "/" + realPath);
-    } catch (_) {
-      // في حال فشل فك التشفير لأي عنصر مستقبلي، نستخدم الرابط القياسي
-      return ApiConfig.buildItemTargetUrl(rawId);
-    }
+
+      if (realPath.isNotEmpty) {
+        final fullUrl = ApiConfig.egyDeadDomain +
+            (realPath.startsWith("/") ? realPath : "/$realPath");
+        return Uri.encodeFull(fullUrl);
+      }
+    } catch (_) {}
+
+    final fallbackTitle =
+        widget.movie.name.replaceAll(RegExp(r'\(\d{4}\)'), '').trim();
+    return "${ApiConfig.egyDeadDomain}/?s=${Uri.encodeComponent(fallbackTitle)}";
   }
 
   @override
@@ -103,7 +131,9 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 WebViewWidget(controller: _webViewController),
                 if (_isWebLoading)
                   const Center(
-                    child: CircularProgressIndicator(color: Color(0xFFE50914)),
+                    child: CircularProgressIndicator(
+                      color: Color(0xFFE50914),
+                    ),
                   ),
               ],
             )
@@ -160,7 +190,8 @@ class _DetailsScreenState extends State<DetailsScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildInfoBadge(Icons.category, "التصنيف: " + widget.movie.cat),
+                        _buildInfoBadge(
+                            Icons.category, "التصنيف: ${widget.movie.cat}"),
                         _buildInfoBadge(Icons.hd, "جودة عالية"),
                         _buildInfoBadge(Icons.subtitles, "مترجم / عربي"),
                       ],
@@ -209,4 +240,3 @@ class _DetailsScreenState extends State<DetailsScreen> {
     );
   }
 }
-
