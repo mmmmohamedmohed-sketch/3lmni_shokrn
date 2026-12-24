@@ -1,4 +1,4 @@
-name: Build Flutter APK
+name: Build Fox Movie APK
 
 on:
   push:
@@ -13,13 +13,13 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - name: Generate missing Android files
+      - name: Generate Android Structure
         run: flutter create . --org com.foxmovie.app
-      - name: Get dependencies
+      - name: Get Packages
         run: flutter pub get
-      - name: Build APK
+      - name: Build Release APK
         run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
-          name: fox-movie-apk
+          name: fox-movie-clean-apk
           path: build/app/outputs/flutter-apk/app-release.apk
