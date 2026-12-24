@@ -1,65 +1,87 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'engine/web_bridge.dart';
-import 'screens/home_placeholder_screen.dart';
-import 'screens/movies_screen.dart';
+import 'core/theme/fox_theme.dart';
+import 'features/home/home_screen.dart';
+import 'features/movies/movies_engine.dart';
+import 'features/movies/movies_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  WebBridge.instance.init();
+  MoviesEngine.instance.init();
   runApp(const FoxMovieApp());
 }
 
 class FoxMovieApp extends StatelessWidget {
   const FoxMovieApp({super.key});
+
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'Fox Movie',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: const Color(0xFF0F1014), primaryColor: const Color(0xFFE50914)),
-        home: const Directionality(textDirection: TextDirection.rtl, child: RootNavigator()),
-      );
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Fox Movie',
+      debugShowCheckedModeBanner: false,
+      theme: FoxTheme.darkTheme,
+      home: const Directionality(
+        textDirection: TextDirection.rtl,
+        child: FoxRootShell(),
+      ),
+    );
+  }
 }
 
-class RootNavigator extends StatefulWidget {
-  const RootNavigator({super.key});
+class FoxRootShell extends StatefulWidget {
+  const FoxRootShell({super.key});
+
   @override
-  State<RootNavigator> createState() => _RootNavigatorState();
+  State<FoxRootShell> createState() => _FoxRootShellState();
 }
 
-class _RootNavigatorState extends State<RootNavigator> {
-  int _tab = 1; // يبدأ على الأفلام مباشرة
+class _FoxRootShellState extends State<FoxRootShell> {
+  int _tab = 1; // يبدأ على مكتبة الأفلام مباشرة
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F1014),
+      backgroundColor: FoxTheme.background,
       body: Stack(
         children: [
-          SizedBox(width: 1, height: 1, child: WebViewWidget(controller: WebBridge.instance.controller)),
+          // المحرك الخفي نشط في الخلفية بحجم 1x1 بكسل
+          SizedBox(
+            width: 1,
+            height: 1,
+            child: WebViewWidget(controller: MoviesEngine.instance.controller),
+          ),
           IndexedStack(
             index: _tab == 0 ? 0 : 1,
             children: [
-              HomePlaceholderScreen(onGoToMovies: () => setState(() => _tab = 1)),
+              HomeScreen(onGoToMovies: () => setState(() => _tab = 1)),
               const MoviesScreen(),
             ],
           ),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: const Color(0xFF16181F),
-        selectedItemColor: const Color(0xFFE50914),
-        unselectedItemColor: Colors.white60,
-        currentIndex: _tab,
-        type: BottomNavigationBarType.fixed,
-        onTap: (i) => setState(() => _tab = i),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: 'الرئيسية'),
-          BottomNavigationBarItem(icon: Icon(Icons.movie), label: 'الأفلام'),
-          BottomNavigationBarItem(icon: Icon(Icons.whatshot), label: 'الأحدث'),
-          BottomNavigationBarItem(icon: Icon(Icons.tv), label: 'المسلسلات'),
-          BottomNavigationBarItem(icon: Icon(Icons.star_border), label: 'اشتراك'),
-        ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: FoxTheme.surface,
+          border: Border(
+            top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+          ),
+        ),
+        child: BottomNavigationBar(
+          backgroundColor: FoxTheme.surface,
+          selectedItemColor: FoxTheme.foxOrange,
+          unselectedItemColor: Colors.white54,
+          currentIndex: _tab,
+          type: BottomNavigationBarType.fixed,
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+          onTap: (i) => setState(() => _tab = i),
+          items: const [
+            BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
+            BottomNavigationBarItem(icon: Icon(Icons.movie_rounded), label: 'الأفلام'),
+            BottomNavigationBarItem(icon: Icon(Icons.local_fire_department_rounded), label: 'الأحدث'),
+            BottomNavigationBarItem(icon: Icon(Icons.tv_rounded), label: 'المسلسلات'),
+            BottomNavigationBarItem(icon: Icon(Icons.workspace_premium_rounded), label: 'اشتراك'),
+          ],
+        ),
       ),
     );
   }
