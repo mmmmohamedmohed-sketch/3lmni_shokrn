@@ -45,12 +45,7 @@ class MoviesEngine {
     init();
     _loader = Completer<void>();
     await controller.loadRequest(Uri.parse(url));
-    await _loader!.future.timeout(const Duration(seconds: 9), onTimeout: () {});
-    try {
-      await controller.runJavaScript('window.scrollTo(0, document.body.scrollHeight);');
-      await Future.delayed(const Duration(milliseconds: 500));
-      await controller.runJavaScript('window.scrollTo(0, 0);');
-    } catch (_) {}
+    await _loader!.future.timeout(const Duration(seconds: 7), onTimeout: () {});
   }
 
   Future<List<MovieItem>> fetchMoviesPage({int page = 1}) async {
@@ -82,7 +77,7 @@ class MoviesEngine {
       if (res.toString().contains('no')) {
         await _go('$moviesUrl?search=${Uri.encodeComponent(query.trim())}');
       } else {
-        await Future.delayed(const Duration(milliseconds: 1100));
+        await Future.delayed(const Duration(milliseconds: 900));
       }
     } catch (_) {}
     return _parseCards();
@@ -115,6 +110,7 @@ class MoviesEngine {
       if (map['redirect'] != null) return loadDetailsAndServers(map['redirect']);
 
       final rawList = (map['servers'] as List? ?? []).map((s) => ServerItem(name: s['name'], index: s['index'])).toList();
+      // الترتيب المطلوب: 1080p أولاً -> 720p -> 360p/300 -> باقي السيرفرات الإضافية تحتها
       rawList.sort((a, b) => _qualityPriority(a.name).compareTo(_qualityPriority(b.name)));
       return {'servers': rawList, 'story': map['story'] ?? ''};
     } catch (_) {
