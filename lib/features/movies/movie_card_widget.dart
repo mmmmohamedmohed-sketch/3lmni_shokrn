@@ -10,7 +10,7 @@ class MovieCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final refererUrl = movie.sourceId == 'elif' ? MoviesEngine.baseUrl2 : MoviesEngine.baseUrl1;
+    final refererUrl = movie.sourceId == 'mycima' ? MoviesEngine.baseUrl2 : MoviesEngine.baseUrl1;
 
     return GestureDetector(
       onTap: () => Navigator.push(
@@ -76,7 +76,7 @@ class MovieCardWidget extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          movie.quality,
+                          movie.secondaryUrl != null ? '2 مصادر' : movie.quality,
                           style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -105,3 +105,4 @@ class MovieCardWidget extends StatelessWidget {
     );
   }
 }
+
