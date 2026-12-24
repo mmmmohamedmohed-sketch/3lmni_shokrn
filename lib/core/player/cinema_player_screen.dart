@@ -42,7 +42,10 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
       _currentIdx = idx;
       _isolating = true;
     });
-    await MoviesEngine.instance.activateQualityAndIsolate(idx);
+    await MoviesEngine.instance.activateQualityAndIsolate(
+      idx,
+      sourceId: widget.movie.sourceId,
+    );
     await Future.delayed(const Duration(milliseconds: 1300));
     if (mounted) {
       setState(() => _isolating = false);
