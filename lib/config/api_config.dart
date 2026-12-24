@@ -1,21 +1,24 @@
+import 'dart:convert';
+
 class ApiConfig {
-  // الدومينات الأساسية المستخرجة من بياناتك
+  // الدومينات الأساسية
   static const String egyDeadDomain = "https://egydead1.net";
   static const String placeholderDomain = "https://placeholder.com";
 
-  // مسارات الصور مدمجة صراحة بعلامة +
-  static const String sharesBasePath = egyDeadDomain + "/photos/shares/elcinema/";
-  static const String defaultPoster = placeholderDomain + "/250x250.png?text=FoxMovie";
-  static const String nextPagePoster = placeholderDomain + "/250x250.png?text=Next";
+  // مسارات الصور
+  static const String sharesBasePath = "$egyDeadDomain/photos/shares/elcinema/";
+  static const String defaultPoster = "$placeholderDomain/250x250.png?text=FoxMovie";
+  static const String nextPagePoster = "$placeholderDomain/250x250.png?text=Next";
 
   // الترويسات (Headers) لتحميل الصور والبيانات بدون حظر من السيرفر
   static Map<String, String> get headers => {
-    "Accept": "*/*",
-    "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
-    "Referer": egyDeadDomain + "/",
-  };
+        "Accept": "*/*",
+        "User-Agent":
+            "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+        "Referer": "$egyDeadDomain/",
+      };
 
-  // دالة تضمن اكتمال أي رابط قادم من الـ JSON وعدم وجود أي رابط فارغ أو مقطوع
+  // دالة تضمن اكتمال أي رابط قادم من الـ JSON
   static String buildFullUrl(String? rawUrl) {
     if (rawUrl == null || rawUrl.trim().isEmpty) {
       return defaultPoster;
@@ -23,36 +26,65 @@ class ApiConfig {
 
     String clean = rawUrl.trim();
 
-    // إذا كان الرابط يبدأ بدومين egydead1.net أو https://placeholder.com نعيد تركيبه بصراحة للتأكد من سلامته
     if (clean.contains("egydead1.net")) {
       String pathPart = clean.split("egydead1.net").last;
       if (pathPart.isEmpty || pathPart == "/") {
         return defaultPoster;
       }
-      return egyDeadDomain + (pathPart.startsWith("/") ? pathPart : "/" + pathPart);
+      return egyDeadDomain + (pathPart.startsWith("/") ? pathPart : "/$pathPart");
     }
 
-    if (clean.contains("https://placeholder.com")) {
-      String pathPart = clean.split("https://placeholder.com").last;
+    if (clean.contains("placeholder.com")) {
+      String pathPart = clean.split("placeholder.com").last;
       if (pathPart.isEmpty || pathPart == "/") {
         return nextPagePoster;
       }
-      return placeholderDomain + (pathPart.startsWith("/") ? pathPart : "/" + pathPart);
+      return placeholderDomain + (pathPart.startsWith("/") ? pathPart : "/$pathPart");
     }
 
-    // إذا جاء المسار نسبياً بدون دومين (مثل /photos/shares/elcinema/1008525.webp)
     if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
-      return egyDeadDomain + (clean.startsWith("/") ? clean : "/" + clean);
+      return egyDeadDomain + (clean.startsWith("/") ? clean : "/$clean");
     }
 
     return clean;
   }
 
-  // دالة لبناء رابط صفحة الفيلم أو مصدر التشغيل باستخدام الـ id المشفر
+  // دالة فك تشفير الـ id وبناء رابط صفحة الفيلم الصحيح
   static String buildItemTargetUrl(String itemId) {
-    if (itemId.trim().isEmpty) {
-      return egyDeadDomain + "/";
+    String cleanId = itemId.trim();
+    if (cleanId.isEmpty) {
+      return "$egyDeadDomain/";
     }
-    return egyDeadDomain + "/?id=" + Uri.encodeComponent(itemId.trim());
+
+    // إزالة البادئة sub_ أو cat_ قبل فك التشفير
+    if (cleanId.startsWith("sub_")) {
+      cleanId = cleanId.substring(4);
+    } else if (cleanId.startsWith("cat_")) {
+      cleanId = cleanId.substring(4);
+    }
+
+    try {
+      // ضبط طول نص Base64 بإضافة علامات = الناقصة إن وجدت
+      int remainder = cleanId.length % 4;
+      if (remainder > 0) {
+        cleanId += '=' * (4 - remainder);
+      }
+
+      // فك تشفير Base64 وفك ترميز الروابط العربية
+      String decodedPath = utf8.decode(base64Decode(cleanId));
+      decodedPath = Uri.decodeFull(decodedPath).trim();
+
+      if (decodedPath.startsWith("http://") || decodedPath.startsWith("https://")) {
+        return decodedPath;
+      }
+
+      if (decodedPath.isNotEmpty) {
+        return egyDeadDomain + (decodedPath.startsWith("/") ? decodedPath : "/$decodedPath");
+      }
+    } catch (e) {
+      // في حال كان الـ id نصاً عادياً غير مشفر
+    }
+
+    return "$egyDeadDomain/?id=${Uri.encodeComponent(itemId.trim())}";
   }
 }
