@@ -36,6 +36,8 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final refererUrl = widget.movie.sourceId == 'elif' ? MoviesEngine.baseUrl2 : MoviesEngine.baseUrl1;
+
     return Scaffold(
       backgroundColor: FoxTheme.background,
       appBar: AppBar(
@@ -63,7 +65,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                       width: 115,
                       height: 170,
                       fit: BoxFit.cover,
-                      headers: const {'Referer': MoviesEngine.baseUrl},
+                      headers: {'Referer': refererUrl},
                     ),
                   ),
                   const SizedBox(width: 14),
