@@ -42,13 +42,29 @@ class _MainWebScreenState extends State<MainWebScreen> {
   bool _isFullScreen = false;
   final TextEditingController _searchCtrl = TextEditingController();
 
-  static const String _baseDomain = "https://cimanow.cc";
+  // بناء الدومين الأساسي بدون أي اختصار
+  static const String _scheme = "https://";
+  static const String _host = "cimanow.cc";
+  static const String _baseDomain = "$_scheme$_host";
 
-  final List<Map<String, String>> _tabs = [
-    {"title": "الرئيسية", "url": "https://cimanow.cc/home/"},
-    {"title": "الأفلام", "url": "https://cimanow.cc/category/%D8%A7%D9%84%D8%A7%D9%81%D9%84%D8%A7%D9%85/"},
-    {"title": "الأحدث", "url": "https://cimanow.cc/%D8%A7%D9%84%D8%A7%D8%AD%D8%AF%D8%AB/"},
-    {"title": "المسلسلات", "url": "https://cimanow.cc/category/%D8%A7%D9%84%D9%85%D8%B3%D9%84%D8%B3%D9%84%D8%A7%D8%AA/"},
+  // بناء الروابط الأربعة كاملة تلقائياً
+  late final List<Map<String, String>> _tabs = [
+    {
+      "title": "الرئيسية",
+      "url": "$_baseDomain/home/",
+    },
+    {
+      "title": "الأفلام",
+      "url": "$_baseDomain/category/${Uri.encodeComponent('الافلام')}/",
+    },
+    {
+      "title": "الأحدث",
+      "url": "$_baseDomain/${Uri.encodeComponent('الاحدث')}/",
+    },
+    {
+      "title": "المسلسلات",
+      "url": "$_baseDomain/category/${Uri.encodeComponent('المسلسلات')}/",
+    },
   ];
 
   @override
@@ -70,16 +86,13 @@ class _MainWebScreenState extends State<MainWebScreen> {
           },
           onNavigationRequest: (NavigationRequest request) {
             final url = request.url.toLowerCase();
-            if (url.contains("cimanow") ||
-                url.contains("embed") ||
-                url.contains("player") ||
-                url.contains("vid") ||
-                url.contains("stream") ||
-                url.contains("ok.ru") ||
-                url.contains("uqload") ||
-                url.contains("dood") ||
-                url.contains("govid") ||
-                url.contains("voe")) {
+            if (url.contains("google.com") ||
+                url.contains("play.google") ||
+                url.contains("doubleclick") ||
+                url.contains("adservice")) {
+              return NavigationDecision.prevent;
+            }
+            if (url.startsWith("http://") || url.startsWith("https://")) {
               return NavigationDecision.navigate;
             }
             return NavigationDecision.prevent;
@@ -144,6 +157,14 @@ class _MainWebScreenState extends State<MainWebScreen> {
       SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
   }
 
   @override
