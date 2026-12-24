@@ -24,7 +24,10 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
   }
 
   Future<void> _initDetails() async {
-    final res = await MoviesEngine.instance.loadDetailsAndServers(widget.movie.url);
+    final res = await MoviesEngine.instance.loadDetailsAndServers(
+      widget.movie.url,
+      sourceId: widget.movie.sourceId,
+    );
     if (mounted) {
       setState(() {
         _servers = res['servers'] as List<ServerItem>;
