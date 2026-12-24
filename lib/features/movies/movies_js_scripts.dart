@@ -3,14 +3,16 @@ class MoviesJsScripts {
     (function() {
       var items = [];
       var seen = new Set();
-      var ig = /^(20\d{2}|1080p|720p|480p|360p|300p|HD|WEB-DL|Blu-ray|HDCAM|CAM|TS|مترجم|مدبلج|فيلم|يعرض قريباً|يعرض قريبا|قريباً)$/i;
+      var badWords = /^(20\d{2}|1080p|720p|480p|360p|300p|HD|WEB-DL|Blu-ray|HDCAM|CAM|TS|مترجم|مدبلج|فيلم|يعرض قريباً|يعرض قريبا|قريباً|جديد)$/i;
 
       document.querySelectorAll('a[href*="/movie/"], a[href*="/watch/"]').forEach(function(a) {
         var href = a.href;
         if (!href || seen.has(href)) return;
+
         var card = a.closest('article, div[class*="card"], div[class*="item"], div[class*="movie"], div[class*="post"]') || a.parentElement;
         var img = (card ? card.querySelector('img') : null) || a.querySelector('img');
         if (!img) return;
+
         var poster = img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.src || '';
         if (!poster || poster.startsWith('data:')) return;
 
@@ -18,18 +20,22 @@ class MoviesJsScripts {
         var y = txt.match(/20\d{2}/);
         var q = txt.match(/(1080p|720p|480p|WEB-DL|Blu-ray|HDCAM|HD)/i);
 
+        // 1. الأولوية لوسم العنوان الحقيقي (h2, h3, h4) داخل البطاقة
         var title = '';
-        var els = card ? Array.from(card.querySelectorAll('h1, h2, h3, h4, p, div, span')) : [];
-        for (var el of els) {
-          if (el.children.length === 0) {
-            var t = (el.innerText || '').trim();
-            if (t.length >= 2 && !ig.test(t) && !/^\d+(\.\d+)?$/.test(t) && !t.includes(':')) {
-              title = t;
-              break;
-            }
-          }
+        if (card) {
+          var h = card.querySelector('h2, h3, h4');
+          if (h) title = (h.innerText || '').trim();
         }
-        if (!title) title = (img.alt || a.title || '').replace(/مشاهدة|فيلم|مترجم|اون لاين/g, '').trim();
+        // 2. إذا لم يوجد، نأخذ alt الصورة بعد تنظيف الكلمات الزائدة
+        if (!title || badWords.test(title)) {
+          title = (img.alt || a.title || '').replace(/مشاهدة|فيلم|مترجم|مدبلج|اون لاين|كامل|بجودة|HD|1080p|720p/gi, '').trim();
+        }
+        // 3. احتياط: أطول سطر نصي نظيف داخل البطاقة
+        if (!title || badWords.test(title) || title.length < 2) {
+          var lines = txt.split('\n').map(s => s.trim()).filter(s => s.length >= 2 && !badWords.test(s) && !/^\d+(\.\d+)?$/.test(s) && !s.includes('•'));
+          if (lines.length > 0) title = lines[0];
+        }
+
         if (!title || title.length < 2) return;
 
         seen.add(href);
@@ -58,15 +64,21 @@ class MoviesJsScripts {
       var srvs = [];
       var seen = new Set();
       var idx = 0;
-      // التقاط كل أزرار الجودات والسيرفرات بنفس طريقة التحديث الناجح
-      document.querySelectorAll('button, li, a, div[data-src], div[data-url], div[onclick]').forEach(function(b) {
+
+      // البحث عن أزرار الجودات والسيرفرات الحقيقية (1080p, 720p, 360p + UQload, Abyss, Vidmoly...)
+      var targetRegex = /^(1080p|720p|480p|360p|300p|UQload|Abyss|Vidmoly|Anafast|VidSpeed|MP4Plus|Vidara|Byse|Vidoba|Dood|Stream|Mixdrop|سيرفر)/i;
+
+      document.querySelectorAll('button, a, li, div[onclick], div[data-src], div[data-url], div[class*="cursor-pointer"]').forEach(function(b) {
         if (b.closest('header, nav, footer')) return;
-        var t = (b.innerText || '').trim().replace(/\n/g, ' ');
-        if (/^(1080p|720p|480p|360p|300p|UQload|Abyss|Vidmoly|Anafast|VidSpeed|MP4Plus|Vidara|Byse|Vidoba|Dood|Stream|Mixdrop|سيرفر)/i.test(t) && t.length < 25) {
-          if (!seen.has(t)) {
-            seen.add(t);
+        // استبعاد شارات الوصف العلوية (التي تكون بجانب اسم الفيلم وتحتوي على WEB-DL أو HDCAM)
+        var rawText = (b.innerText || '').trim().replace(/\s+/g, ' ');
+        if (rawText.includes('WEB-DL') || rawText.includes('HDCAM') || rawText.includes('Blu-ray')) return;
+
+        if (targetRegex.test(rawText) && rawText.length <= 20) {
+          if (!seen.has(rawText)) {
+            seen.add(rawText);
             b.setAttribute('data-fox-srv', idx);
-            srvs.push({ name: t, index: idx });
+            srvs.push({ name: rawText, index: idx });
             idx++;
           }
         }
@@ -99,7 +111,7 @@ class MoviesJsScripts {
             document.body.appendChild(t);
             if (t.tagName === 'VIDEO') t.play().catch(function(){});
           }
-        }, 900);
+        }, 700);
       })();
     ''';
   }
