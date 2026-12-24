@@ -41,20 +41,16 @@ class MoviesEngine {
       );
   }
 
-  Future<void> _scrollToLoadAll() async {
+  Future<void> _go(String url) async {
+    init();
+    _loader = Completer<void>();
+    await controller.loadRequest(Uri.parse(url));
+    await _loader!.future.timeout(const Duration(seconds: 9), onTimeout: () {});
     try {
       await controller.runJavaScript('window.scrollTo(0, document.body.scrollHeight);');
       await Future.delayed(const Duration(milliseconds: 500));
       await controller.runJavaScript('window.scrollTo(0, 0);');
     } catch (_) {}
-  }
-
-  Future<void> _go(String url) async {
-    init();
-    _loader = Completer<void>();
-    await controller.loadRequest(Uri.parse(url));
-    await _loader!.future.timeout(const Duration(seconds: 7), onTimeout: () {});
-    await _scrollToLoadAll();
   }
 
   Future<List<MovieItem>> fetchMoviesPage({int page = 1}) async {
@@ -63,7 +59,6 @@ class MoviesEngine {
     return _parseCards();
   }
 
-  // نفس طريقة البحث الناجحة بالكتابة الفعلية داخل خانة البحث في الموقع
   Future<List<MovieItem>> searchMovies(String query) async {
     await _go(moviesUrl);
     final safeQ = jsonEncode(query.trim());
@@ -88,7 +83,6 @@ class MoviesEngine {
         await _go('$moviesUrl?search=${Uri.encodeComponent(query.trim())}');
       } else {
         await Future.delayed(const Duration(milliseconds: 1100));
-        await _scrollToLoadAll();
       }
     } catch (_) {}
     return _parseCards();
@@ -137,15 +131,10 @@ class MoviesEngine {
     return 5;
   }
 
-  Future<bool> activateQualityAndIsolate(int serverIndex) async {
+  Future<void> activateQualityAndIsolate(int serverIndex) async {
     final js = MoviesJsScripts.isolatePlayerScript(serverIndex);
     try {
-      for (int i = 0; i < 6; i++) {
-        final res = await controller.runJavaScriptReturningResult(js);
-        if (res.toString().contains('isolated')) return true;
-        await Future.delayed(const Duration(milliseconds: 300));
-      }
+      await controller.runJavaScript(js);
     } catch (_) {}
-    return true;
   }
 }
