@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../config/api_config.dart';
 import '../models/movie_model.dart';
 
 class DetailsScreen extends StatefulWidget {
   final MovieModel movie;
-
   const DetailsScreen({super.key, required this.movie});
 
   @override
@@ -15,228 +14,197 @@ class DetailsScreen extends StatefulWidget {
 }
 
 class _DetailsScreenState extends State<DetailsScreen> {
-  late final WebViewController _webViewController;
-  bool _isWebLoading = true;
-  bool _showPlayer = false;
-  bool _triedFallbackSearch = false;
-  late String _resolvedWatchUrl;
+  late final WebViewController _ctrl;
+  bool _isReady = false;
+  bool _isLandscape = false;
+  bool _searched = false;
 
   @override
   void initState() {
     super.initState();
-    _resolvedWatchUrl = _decodeAndBuildMovieUrl(widget.movie.id);
-
-    _webViewController = WebViewController()
+    _ctrl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF0F1014))
+      ..setBackgroundColor(Colors.black)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onPageStarted: (String url) {
-            if (mounted) {
-              setState(() => _isWebLoading = true);
-            }
+          onPageStarted: (_) {
+            if (mounted) setState(() => _isReady = false);
           },
-          onPageFinished: (String url) async {
-            if (mounted) {
-              setState(() => _isWebLoading = false);
-            }
-            // التحقق إذا كانت الصفحة المفتوحة هي صفحة 404 للانتقال تلقائياً لنتائج البحث
-            if (!_triedFallbackSearch) {
+          onPageFinished: (_) async {
+            if (!_searched) {
               try {
-                final pageText = await _webViewController
-                    .runJavaScriptReturningResult("document.body.innerText");
-                if (pageText.toString().contains("404") ||
-                    pageText.toString().contains("غير موجوده")) {
-                  _triedFallbackSearch = true;
-                  final cleanTitle = widget.movie.name
-                      .replaceAll(RegExp(r'\(\d{4}\)'), '')
-                      .trim();
-                  final searchUrl =
-                      "${ApiConfig.egyDeadDomain}/?s=${Uri.encodeComponent(cleanTitle)}";
-                  _webViewController.loadRequest(
-                    Uri.parse(searchUrl),
+                final t = await _ctrl.runJavaScriptReturningResult("document.body.innerText");
+                if (t.toString().contains("404") || t.toString().contains("غير موجوده")) {
+                  _searched = true;
+                  final q = widget.movie.name.replaceAll(RegExp(r'\(\d{4}\)'), '').trim();
+                  _ctrl.loadRequest(
+                    Uri.parse("${ApiConfig.egyDeadDomain}/?s=${Uri.encodeComponent(q)}"),
                     headers: ApiConfig.headers,
                   );
+                  return;
                 }
               } catch (_) {}
             }
+            await _cleanAndIsolate();
+            await Future.delayed(const Duration(milliseconds: 500));
+            if (mounted) setState(() => _isReady = true);
           },
-          onNavigationRequest: (NavigationRequest request) {
-            if (request.url.startsWith("http://") ||
-                request.url.startsWith("https://")) {
+          onNavigationRequest: (r) {
+            final u = r.url.toLowerCase();
+            if (u.contains("egydead") ||
+                u.contains("embed") ||
+                u.contains("player") ||
+                u.contains("vid") ||
+                u.contains("stream") ||
+                u.contains("ok.ru") ||
+                u.contains("uqload") ||
+                u.contains("dood")) {
               return NavigationDecision.navigate;
             }
             return NavigationDecision.prevent;
           },
         ),
       )
-      ..loadRequest(
-        Uri.parse(_resolvedWatchUrl),
-        headers: ApiConfig.headers,
-      );
+      ..loadRequest(Uri.parse(_buildUrl(widget.movie.id)), headers: ApiConfig.headers);
   }
 
-  String _decodeAndBuildMovieUrl(String rawId) {
-    if (rawId.trim().isEmpty) {
-      return "${ApiConfig.egyDeadDomain}/";
-    }
+  Future<void> _cleanAndIsolate({bool forceIsolate = false}) async {
+    final String js = """
+      (function() {
+        window.open = function() { return null; };
+        var style = document.createElement('style');
+        style.innerHTML = 'header, footer, nav, .header, .footer, .navbar, .ads, .ad, #header, #footer, .breadcrumb, .copyright { display: none !important; opacity: 0 !important; } body { background: #000 !important; margin: 0 !important; padding-top: 50px !important; }';
+        document.head.appendChild(style);
 
+        var p = document.querySelector('iframe[src*="embed"], iframe[src*="player"], iframe[src*="vid"], iframe[src*="ok.ru"], iframe[src*="uqload"], .watch-box iframe, video');
+        if (p && (p.offsetHeight > 180 || $forceIsolate)) {
+          document.body.innerHTML = '';
+          document.body.style.cssText = 'margin:0;padding:0;background:#000;display:flex;align-items:center;justify-content:center;height:100vh;width:100vw;overflow:hidden;';
+          p.style.cssText = 'width:100vw;height:100vh;border:none;position:fixed;top:0;left:0;';
+          document.body.appendChild(p);
+        }
+      })();
+    """;
     try {
-      String cleanId = rawId.trim();
-      if (cleanId.startsWith("sub_")) {
-        cleanId = cleanId.substring(4);
-      } else if (cleanId.startsWith("cat_")) {
-        cleanId = cleanId.substring(4);
-      }
-
-      int remainder = cleanId.length % 4;
-      if (remainder > 0) {
-        cleanId += '=' * (4 - remainder);
-      }
-
-      String step1 = utf8.decode(base64Decode(cleanId)).trim();
-      String realPath = Uri.decodeFull(step1).trim();
-
-      if (realPath.startsWith("http://") || realPath.startsWith("https://")) {
-        return Uri.encodeFull(realPath);
-      }
-
-      if (realPath.isNotEmpty) {
-        final fullUrl = ApiConfig.egyDeadDomain +
-            (realPath.startsWith("/") ? realPath : "/$realPath");
-        return Uri.encodeFull(fullUrl);
-      }
+      await _ctrl.runJavaScript(js);
     } catch (_) {}
+  }
 
-    final fallbackTitle =
-        widget.movie.name.replaceAll(RegExp(r'\(\d{4}\)'), '').trim();
-    return "${ApiConfig.egyDeadDomain}/?s=${Uri.encodeComponent(fallbackTitle)}";
+  String _buildUrl(String raw) {
+    if (raw.trim().isEmpty) return "${ApiConfig.egyDeadDomain}/";
+    try {
+      String c = raw.trim().replaceFirst(RegExp(r'^(sub_|cat_)'), '');
+      for (int i = 0; i < 3; i++) {
+        if (c.startsWith("/") || c.startsWith("http")) break;
+        String padded = c;
+        if (padded.length % 4 > 0) padded += '=' * (4 - padded.length % 4);
+        c = utf8.decode(base64Decode(padded)).trim();
+      }
+      c = Uri.decodeFull(c).trim().replaceAll(' ', '%20');
+      if (c.startsWith("http")) return c;
+      if (c.isNotEmpty) return ApiConfig.egyDeadDomain + (c.startsWith("/") ? c : "/$c");
+    } catch (_) {}
+    final q = widget.movie.name.replaceAll(RegExp(r'\(\d{4}\)'), '').trim();
+    return "${ApiConfig.egyDeadDomain}/?s=${Uri.encodeComponent(q)}";
+  }
+
+  void _toggleOrientation() {
+    setState(() => _isLandscape = !_isLandscape);
+    if (_isLandscape) {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+  }
+
+  @override
+  void dispose() {
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F1014),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF16181F),
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: Text(
-          widget.movie.name,
-          style: const TextStyle(color: Colors.white, fontSize: 16),
-        ),
-      ),
-      body: _showPlayer
-          ? Stack(
-              children: [
-                WebViewWidget(controller: _webViewController),
-                if (_isWebLoading)
-                  const Center(
-                    child: CircularProgressIndicator(
-                      color: Color(0xFFE50914),
-                    ),
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            WebViewWidget(controller: _ctrl),
+            if (!_isReady)
+              Container(
+                color: const Color(0xFF0F1014),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(color: Color(0xFFE50914)),
+                      const SizedBox(height: 16),
+                      Text(
+                        "جاري تشغيل ${widget.movie.name}...",
+                        style: const TextStyle(color: Colors.white, fontSize: 15),
+                      ),
+                    ],
                   ),
-              ],
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: SizedBox(
-                      height: 360,
-                      child: CachedNetworkImage(
-                        imageUrl: widget.movie.image,
-                        httpHeaders: ApiConfig.headers,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Container(
-                          color: const Color(0xFF1A1D26),
-                          child: const Center(
-                            child: CircularProgressIndicator(
-                              color: Color(0xFFE50914),
-                            ),
-                          ),
-                        ),
-                        errorWidget: (context, url, error) => Container(
-                          color: const Color(0xFF1A1D26),
-                          child: const Icon(
-                            Icons.movie,
-                            color: Colors.white38,
-                            size: 64,
-                          ),
+                ),
+              ),
+            Positioned(
+              top: 8,
+              left: 8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.75),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                    Expanded(
+                      child: Text(
+                        widget.movie.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    widget.movie.name,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+                    IconButton(
+                      icon: const Icon(Icons.crop_free, color: Colors.white70),
+                      tooltip: "عزل الفيديو",
+                      onPressed: () => _cleanAndIsolate(forceIsolate: true),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1A1D26),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white10),
+                    IconButton(
+                      icon: const Icon(Icons.refresh, color: Colors.white70),
+                      onPressed: () => _ctrl.reload(),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildInfoBadge(
-                            Icons.category, "التصنيف: ${widget.movie.cat}"),
-                        _buildInfoBadge(Icons.hd, "جودة عالية"),
-                        _buildInfoBadge(Icons.subtitles, "مترجم / عربي"),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFE50914),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                    IconButton(
+                      icon: Icon(
+                        _isLandscape ? Icons.fullscreen_exit : Icons.fullscreen,
+                        color: const Color(0xFFE50914),
                       ),
+                      onPressed: _toggleOrientation,
                     ),
-                    icon: const Icon(Icons.play_circle_fill, size: 28),
-                    label: const Text(
-                      "مشاهدة الفيلم الآن",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _showPlayer = true;
-                      });
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-    );
-  }
-
-  Widget _buildInfoBadge(IconData icon, String label) {
-    return Row(
-      children: [
-        Icon(icon, color: const Color(0xFFE50914), size: 18),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
