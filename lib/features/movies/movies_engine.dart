@@ -8,9 +8,17 @@ class MoviesEngine {
   static final MoviesEngine instance = MoviesEngine._();
   MoviesEngine._();
 
-  static const String host = 'qfilm.tv';
-  static const String baseUrl = 'https://$host';
-  static const String moviesUrl = '$baseUrl/movies';
+  // الموقع الأول
+  static const String host1 = 'qfilm.tv';
+  static const String baseUrl1 = 'https://$host1';
+  static const String moviesUrl1 = '$baseUrl1/movies';
+
+  // الموقع الثاني
+  static const String host2 = 'w.elif.news';
+  static const String baseUrl2 = 'https://$host2';
+  static const String moviesUrl2 = '$baseUrl2/category.php?cat=movies3';
+
+  static String get baseUrl => baseUrl1;
 
   late final WebViewController controller;
   bool _ready = false;
@@ -32,9 +40,11 @@ class MoviesEngine {
             final uri = Uri.tryParse(req.url);
             final u = req.url.toLowerCase();
             if (uri == null) return NavigationDecision.prevent;
-            const ads = ['doubleclick', 'adservice', 'popads', 'popcash', 'propellerads', 'forex', 'adsterra', 'onclickads', 'exoclick'];
+            const ads = ['doubleclick', 'adservice', 'popads', 'popcash', 'propellerads', 'forex', 'adsterra', 'onclickads', 'exoclick', 'bonus'];
             if (ads.any(u.contains)) return NavigationDecision.prevent;
-            if (req.isMainFrame && !uri.host.contains(host)) return NavigationDecision.prevent;
+            if (req.isMainFrame && !uri.host.contains(host1) && !uri.host.contains('elif.news')) {
+              return NavigationDecision.prevent;
+            }
             return NavigationDecision.navigate;
           },
         ),
@@ -48,16 +58,32 @@ class MoviesEngine {
     await _loader!.future.timeout(const Duration(seconds: 7), onTimeout: () {});
   }
 
+  // جلب ودمج الأفلام من الموقعين معاً
   Future<List<MovieItem>> fetchMoviesPage({int page = 1}) async {
-    final target = page == 1 ? moviesUrl : '$moviesUrl?page=$page';
-    await _go(target);
-    return _parseCards();
+    final List<MovieItem> merged = [];
+
+    // 1. السحب من الموقع الأول (qfilm)
+    final target1 = page == 1 ? moviesUrl1 : '$moviesUrl1?page=$page';
+    await _go(target1);
+    merged.addAll(await _parseCards(MoviesJsScripts.extractQfilmCards, 'qfilm'));
+
+    // 2. السحب من الموقع الثاني (elif)
+    final target2 = page == 1 ? moviesUrl2 : '$moviesUrl2&page=$page';
+    await _go(target2);
+    merged.addAll(await _parseCards(MoviesJsScripts.extractElifCards, 'elif'));
+
+    return merged;
   }
 
+  // البحث الموحد في الموقعين معاً بزر واحد
   Future<List<MovieItem>> searchMovies(String query) async {
-    await _go(moviesUrl);
-    final safeQ = jsonEncode(query.trim());
-    final js = '''
+    final List<MovieItem> results = [];
+    final qTrim = query.trim();
+    final safeQ = jsonEncode(qTrim);
+
+    // 1. البحث في الموقع الأول
+    await _go(moviesUrl1);
+    final js1 = '''
       (function() {
         var inp = document.querySelector('input[type="search"], input[name="s"], input[name="search"], input[placeholder*="بحث"]');
         if (inp) {
@@ -73,19 +99,30 @@ class MoviesEngine {
       })();
     ''';
     try {
-      final res = await controller.runJavaScriptReturningResult(js);
-      if (res.toString().contains('no')) {
-        await _go('$moviesUrl?search=${Uri.encodeComponent(query.trim())}');
+      final res1 = await controller.runJavaScriptReturningResult(js1);
+      if (res1.toString().contains('no')) {
+        await _go('$moviesUrl1?search=${Uri.encodeComponent(qTrim)}');
       } else {
         await Future.delayed(const Duration(milliseconds: 900));
       }
+      results.addAll(await _parseCards(MoviesJsScripts.extractQfilmCards, 'qfilm'));
     } catch (_) {}
-    return _parseCards();
+
+    // 2. البحث في الموقع الثاني
+    await _go('$baseUrl2/search.php?keywords=${Uri.encodeComponent(qTrim)}');
+    var elifRes = await _parseCards(MoviesJsScripts.extractElifCards, 'elif');
+    if (elifRes.isEmpty) {
+      await _go('$baseUrl2/?s=${Uri.encodeComponent(qTrim)}');
+      elifRes = await _parseCards(MoviesJsScripts.extractElifCards, 'elif');
+    }
+    results.addAll(elifRes);
+
+    return results;
   }
 
-  Future<List<MovieItem>> _parseCards() async {
+  Future<List<MovieItem>> _parseCards(String script, String defaultSource) async {
     try {
-      final res = await controller.runJavaScriptReturningResult(MoviesJsScripts.extractCards);
+      final res = await controller.runJavaScriptReturningResult(script);
       String raw = res.toString();
       if (raw.startsWith('"') && raw.endsWith('"')) raw = jsonDecode(raw);
       return (jsonDecode(raw) as List).map((e) => MovieItem(
@@ -94,6 +131,7 @@ class MoviesEngine {
         url: e['url'] ?? '',
         year: e['year'] ?? '2026',
         quality: e['quality'] ?? 'HD',
+        sourceId: e['sourceId'] ?? defaultSource,
       )).toList();
     } catch (_) {
       return [];
@@ -110,7 +148,6 @@ class MoviesEngine {
       if (map['redirect'] != null) return loadDetailsAndServers(map['redirect']);
 
       final rawList = (map['servers'] as List? ?? []).map((s) => ServerItem(name: s['name'], index: s['index'])).toList();
-      // الترتيب المطلوب: 1080p أولاً -> 720p -> 360p/300 -> باقي السيرفرات الإضافية تحتها
       rawList.sort((a, b) => _qualityPriority(a.name).compareTo(_qualityPriority(b.name)));
       return {'servers': rawList, 'story': map['story'] ?? ''};
     } catch (_) {
