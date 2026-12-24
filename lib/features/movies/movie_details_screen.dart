@@ -1,177 +1,143 @@
 import 'package:flutter/material.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 import '../../core/models/media_models.dart';
 import '../../core/theme/fox_theme.dart';
-import 'movie_card_widget.dart';
 import 'movies_engine.dart';
+import 'servers_sheet.dart';
 
-class MoviesScreen extends StatefulWidget {
-  const MoviesScreen({super.key});
+class MovieDetailsScreen extends StatefulWidget {
+  final MovieItem movie;
+  const MovieDetailsScreen({super.key, required this.movie});
+
   @override
-  State<MoviesScreen> createState() => _MoviesScreenState();
+  State<MovieDetailsScreen> createState() => _MovieDetailsScreenState();
 }
 
-class _MoviesScreenState extends State<MoviesScreen> {
-  final List<MovieItem> _movies = [];
-  final _scrollCtrl = ScrollController();
-  final _searchCtrl = TextEditingController();
-
-  int _page = 1;
-  bool _loading = true, _loadingMore = false, _searching = false, _isSearchMode = false;
+class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
+  bool _loading = true;
+  List<ServerItem> _servers = [];
+  String _story = '';
 
   @override
   void initState() {
     super.initState();
-    _loadInitial();
-    _scrollCtrl.addListener(() {
-      if (!_isSearchMode && !_loadingMore && _scrollCtrl.position.pixels >= _scrollCtrl.position.maxScrollExtent - 300) {
-        _loadMore();
-      }
-    });
+    _initDetails();
   }
 
-  String _normalizeTitle(String t) {
-    return t.toLowerCase().replaceAll(RegExp(r'[^\w\u0600-\u06FF]'), '').trim();
-  }
-
-  // دمج الأفلام ومنع التكرار مع حفظ رابط المصدر الثاني إذا تكرر الفيلم
-  void _mergeUnique(List<MovieItem> incoming) {
-    for (final item in incoming) {
-      if (_movies.any((m) => m.url == item.url)) continue;
-
-      final normNew = _normalizeTitle(item.title);
-      final existingIdx = _movies.indexWhere((m) => _normalizeTitle(m.title) == normNew && normNew.length > 2);
-
-      if (existingIdx != -1) {
-        final existing = _movies[existingIdx];
-        if (existing.sourceId != item.sourceId && existing.secondaryUrl == null) {
-          _movies[existingIdx] = MovieItem(
-            title: existing.title,
-            poster: existing.poster,
-            url: existing.url,
-            year: existing.year,
-            quality: existing.quality,
-            sourceId: existing.sourceId,
-            secondaryUrl: item.url,
-            secondarySourceId: item.sourceId,
-          );
-        }
-      } else {
-        _movies.add(item);
-      }
-    }
-  }
-
-  Future<void> _loadInitial() async {
-    setState(() { _loading = true; _page = 1; _isSearchMode = false; _movies.clear(); });
-
-    // 1. عرض أفلام الموقع الأول فوراً دون انتظار
-    final list1 = await MoviesEngine.instance.fetchFromQfilm(page: 1);
-    if (!mounted) return;
-    _mergeUnique(list1);
-    setState(() => _loading = false);
-
-    // 2. جلب أفلام الموقع الثاني (MyCima) ودمجها تلقائياً
-    final list2 = await MoviesEngine.instance.fetchFromMycima(page: 1);
-    if (!mounted || _isSearchMode) return;
-    setState(() => _mergeUnique(list2));
-  }
-
-  Future<void> _loadMore() async {
-    setState(() => _loadingMore = true);
-    _page++;
-    final list1 = await MoviesEngine.instance.fetchFromQfilm(page: _page);
-    if (mounted) setState(() => _mergeUnique(list1));
-
-    final list2 = await MoviesEngine.instance.fetchFromMycima(page: _page);
+  Future<void> _initDetails() async {
+    final res = await MoviesEngine.instance.loadDetailsAndServers(
+      widget.movie.url,
+      sourceId: widget.movie.sourceId,
+      secondaryUrl: widget.movie.secondaryUrl,
+      secondarySourceId: widget.movie.secondarySourceId,
+    );
     if (mounted) {
       setState(() {
-        _mergeUnique(list2);
-        _loadingMore = false;
-      });
-    }
-  }
-
-  Future<void> _performSearch(String q) async {
-    if (q.trim().isEmpty) return;
-    setState(() { _loading = true; _searching = false; _isSearchMode = true; _movies.clear(); });
-    final res = await MoviesEngine.instance.searchMovies(q);
-    if (mounted) {
-      setState(() {
-        _mergeUnique(res);
+        _servers = res['servers'] as List<ServerItem>;
+        _story = res['story'] as String;
         _loading = false;
       });
     }
   }
 
   @override
-  void dispose() {
-    _scrollCtrl.dispose();
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final refererUrl = widget.movie.sourceId == 'mycima' ? MoviesEngine.baseUrl2 : MoviesEngine.baseUrl1;
+
     return Scaffold(
       backgroundColor: FoxTheme.background,
       appBar: AppBar(
-        title: _searching
-            ? Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: FoxTheme.cardColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: FoxTheme.foxOrange.withValues(alpha: 0.5)),
-                ),
-                child: TextField(
-                  controller: _searchCtrl,
-                  autofocus: true,
-                  style: const TextStyle(color: Colors.white),
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: _performSearch,
-                  decoration: const InputDecoration(hintText: 'ابحث في الموقعين معاً...', hintStyle: TextStyle(color: Colors.white54, fontSize: 14), border: InputBorder.none),
-                ),
-              )
-            : Row(
+        title: Text(widget.movie.title, style: const TextStyle(fontSize: 16)),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: FoxTheme.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(width: 4, height: 22, decoration: BoxDecoration(gradient: FoxTheme.foxGradient, borderRadius: BorderRadius.circular(4))),
-                  const SizedBox(width: 10),
-                  const Text('مكتبة الأفلام', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      widget.movie.poster,
+                      width: 115,
+                      height: 170,
+                      fit: BoxFit.cover,
+                      headers: {'Referer': refererUrl},
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.movie.title,
+                          style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(gradient: FoxTheme.foxGradient, borderRadius: BorderRadius.circular(6)),
+                              child: Text(widget.movie.quality, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(widget.movie.year, style: const TextStyle(color: FoxTheme.foxAmber, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _story.isEmpty ? 'جاري جلب قصة الفيلم...' : _story,
+                          maxLines: 5,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: FoxTheme.textSecondary, fontSize: 13, height: 1.45),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-        actions: [
-          IconButton(
-            icon: Icon(_searching ? Icons.close : Icons.search_rounded, color: _searching ? FoxTheme.foxOrange : Colors.white),
-            onPressed: () => setState(() { if (_searching) { _searchCtrl.clear(); if (_isSearchMode) _loadInitial(); } _searching = !_searching; }),
-          ),
-          IconButton(icon: const Icon(Icons.refresh_rounded, color: Colors.white70), onPressed: _loadInitial),
-        ],
-      ),
-      body: Stack(
-        children: [
-          SizedBox(width: 1, height: 1, child: WebViewWidget(controller: MoviesEngine.instance.controller)),
-          _loading
-              ? const Center(child: CircularProgressIndicator(color: FoxTheme.foxOrange))
-              : _movies.isEmpty
-                  ? Center(
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: FoxTheme.foxOrange),
-                        onPressed: _loadInitial,
-                        child: const Text('إعادة التحميل', style: TextStyle(color: Colors.white)),
-                      ),
-                    )
-                  : GridView.builder(
-                      controller: _scrollCtrl,
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, childAspectRatio: 0.55, crossAxisSpacing: 10, mainAxisSpacing: 14),
-                      itemCount: _movies.length + (_loadingMore ? 3 : 0),
-                      itemBuilder: (_, i) {
-                        if (i >= _movies.length) return const Center(child: CircularProgressIndicator(color: FoxTheme.foxOrange, strokeWidth: 2));
-                        return MovieCardWidget(movie: _movies[i]);
-                      },
-                    ),
-        ],
+            ),
+            const SizedBox(height: 24),
+            Container(
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: _loading ? null : FoxTheme.foxGradient,
+                color: _loading ? FoxTheme.cardColor : null,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: _loading
+                    ? []
+                    : [BoxShadow(color: FoxTheme.foxOrange.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 5))],
+              ),
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: _loading
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: FoxTheme.foxOrange, strokeWidth: 2))
+                    : const Icon(Icons.play_arrow_rounded, size: 30, color: Colors.white),
+                label: Text(
+                  _loading ? 'جاري تجهيز الجودات...' : 'مشاهدة الآن',
+                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+                onPressed: _loading
+                    ? null
+                    : () => showFoxServersSheet(context: context, movie: widget.movie, servers: _servers),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
