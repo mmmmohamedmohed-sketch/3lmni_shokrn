@@ -10,6 +10,8 @@ class MovieCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final refererUrl = movie.sourceId == 'elif' ? MoviesEngine.baseUrl2 : MoviesEngine.baseUrl1;
+
     return GestureDetector(
       onTap: () => Navigator.push(
         context,
@@ -43,7 +45,7 @@ class MovieCardWidget extends StatelessWidget {
                     Image.network(
                       movie.poster,
                       fit: BoxFit.cover,
-                      headers: const {'Referer': MoviesEngine.baseUrl},
+                      headers: {'Referer': refererUrl},
                       errorBuilder: (_, __, ___) => Container(
                         color: FoxTheme.cardColor,
                         child: const Icon(Icons.movie, color: Colors.white38, size: 32),
