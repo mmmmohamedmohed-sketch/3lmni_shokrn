@@ -12,23 +12,13 @@ class MoviesScreen extends StatefulWidget {
 
 class _MoviesScreenState extends State<MoviesScreen> {
   final List<MovieItem> _movies = [];
-  final ScrollController _scrollCtrl = ScrollController();
-  final TextEditingController _searchCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
+  final _searchCtrl = TextEditingController();
 
-  int _page = 1;
-  int _chip = 0;
-  bool _loading = true;
-  bool _loadingMore = false;
-  bool _searching = false;
-  bool _isSearchMode = false;
+  int _page = 1, _chip = 0;
+  bool _loading = true, _loadingMore = false, _searching = false, _isSearchMode = false;
 
-  final _chips = [
-    {'l': 'الكل', 'c': ''},
-    {'l': 'أجنبي', 'c': 'foreign'},
-    {'l': 'عربي', 'c': 'arabic'},
-    {'l': 'هندي', 'c': 'indian'},
-    {'l': 'أنيميشن', 'c': 'animation'},
-  ];
+  final List<String> _categories = ['الكل', 'عربي', 'أجنبي', 'هندي', 'أنيميشن', 'آسيوي', 'تركي'];
 
   @override
   void initState() {
@@ -43,14 +33,14 @@ class _MoviesScreenState extends State<MoviesScreen> {
 
   Future<void> _loadInitial() async {
     setState(() { _loading = true; _page = 1; _isSearchMode = false; _movies.clear(); });
-    final res = await WebBridge.instance.fetchMoviesPage(page: 1, category: _chips[_chip]['c']);
+    final res = await WebBridge.instance.fetchMoviesPage(page: 1, categoryLabel: _categories[_chip]);
     if (mounted) setState(() { _movies.addAll(res); _loading = false; });
   }
 
   Future<void> _loadMore() async {
     setState(() => _loadingMore = true);
     _page++;
-    final res = await WebBridge.instance.fetchMoviesPage(page: _page, category: _chips[_chip]['c']);
+    final res = await WebBridge.instance.fetchMoviesPage(page: _page, categoryLabel: _categories[_chip]);
     if (mounted) setState(() { _movies.addAll(res); _loadingMore = false; });
   }
 
@@ -100,10 +90,10 @@ class _MoviesScreenState extends State<MoviesScreen> {
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               scrollDirection: Axis.horizontal,
-              itemCount: _chips.length,
+              itemCount: _categories.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (_, i) => ChoiceChip(
-                label: Text(_chips[i]['l']!),
+                label: Text(_categories[i]),
                 selected: _chip == i,
                 selectedColor: const Color(0xFFE50914),
                 backgroundColor: const Color(0xFF1A1C24),
