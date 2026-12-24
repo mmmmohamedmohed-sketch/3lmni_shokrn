@@ -10,12 +10,16 @@ class MovieItem {
     required this.poster,
     required this.url,
     this.year = '2026',
-    this.quality = 'HD',
+    this.quality = '1080P',
   });
 }
 
 class ServerItem {
   final String name;
   final int index;
-  ServerItem({required this.name, required this.index});
+
+  ServerItem({
+    required this.name,
+    required this.index,
+  });
 }
