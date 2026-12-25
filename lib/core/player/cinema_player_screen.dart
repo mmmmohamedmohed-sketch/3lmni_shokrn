@@ -28,7 +28,8 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
   @override
   void initState() {
     super.initState();
-    _currentListPos = widget.servers.indexWhere((s) => s.index == widget.initialServerIndex);
+    _currentListPos = widget.servers
+        .indexWhere((s) => s.index == widget.initialServerIndex);
     if (_currentListPos == -1) _currentListPos = 0;
 
     SystemChrome.setPreferredOrientations([
@@ -37,6 +38,20 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
     ]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _activateCurrent();
+  }
+
+  String get _activeSourceId {
+    if (widget.servers.isNotEmpty) {
+      return widget.servers[_currentListPos].customSourceId ??
+          widget.movie.sourceId;
+    }
+    return widget.movie.sourceId;
+  }
+
+  WebViewController get _activeController {
+    return _activeSourceId == 'mycima'
+        ? MoviesEngine.instance.secondaryController
+        : MoviesEngine.instance.controller;
   }
 
   Future<void> _activateCurrent() async {
@@ -78,14 +93,18 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
             children: [
               const Text(
                 'اختر الجودة أو السيرفر',
-                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: widget.servers.length,
-                  separatorBuilder: (_, __) => const Divider(color: Colors.white12),
+                  separatorBuilder: (_, i) =>
+                      const Divider(color: Colors.white12),
                   itemBuilder: (_, i) {
                     final s = widget.servers[i];
                     final active = i == _currentListPos;
@@ -98,10 +117,14 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
                         s.name,
                         style: TextStyle(
                           color: active ? FoxTheme.foxOrange : Colors.white,
-                          fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                          fontWeight:
+                              active ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
-                      trailing: active ? const Icon(Icons.check_circle, color: FoxTheme.foxOrange) : null,
+                      trailing: active
+                          ? const Icon(Icons.check_circle,
+                              color: FoxTheme.foxOrange)
+                          : null,
                       onTap: () {
                         Navigator.pop(context);
                         setState(() => _currentListPos = i);
@@ -132,9 +155,8 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: WebViewWidget(controller: MoviesEngine.instance.controller),
+            child: WebViewWidget(controller: _activeController),
           ),
-
           if (_isolating)
             Container(
               color: FoxTheme.background,
@@ -144,12 +166,14 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
                   children: [
                     CircularProgressIndicator(color: FoxTheme.foxOrange),
                     SizedBox(height: 12),
-                    Text('جاري تجهيز المشغل...', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                    Text(
+                      'جاري تجهيز المشغل...',
+                      style: TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
                   ],
                 ),
               ),
             ),
-
           if (!_isolating)
             Positioned(
               top: 10,
@@ -183,12 +207,18 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: FoxTheme.foxOrange,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
-                        icon: const Icon(Icons.tune, size: 16, color: Colors.white),
+                        icon: const Icon(Icons.tune,
+                            size: 16, color: Colors.white),
                         label: const Text(
                           'الجودات والسيرفرات',
-                          style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold),
                         ),
                         onPressed: _openQualityPicker,
                       ),
