@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../core/models/media_models.dart';
 import 'sources/qfilm/qfilm_engine.dart';
-import 'sources/qfilm/qfilm_source.dart';
 import 'sources/mycima/mycima_engine.dart';
 import 'sources/mycima/mycima_source.dart';
 
@@ -10,9 +9,9 @@ class MoviesEngine {
   static final MoviesEngine instance = MoviesEngine._();
   MoviesEngine._();
 
-  static String get baseUrl1 => QfilmSource.baseUrl;
+  static String get baseUrl1 => QfilmEngine.baseUrl;
   static String get baseUrl2 => MycimaSource.baseUrl;
-  static String get baseUrl => QfilmSource.baseUrl;
+  static String get baseUrl => QfilmEngine.baseUrl;
 
   WebViewController get controller => QfilmEngine.instance.controller;
   WebViewController get secondaryController => MycimaEngine.instance.controller;
@@ -39,14 +38,12 @@ class MoviesEngine {
 
     final List<MovieItem> combined = [];
 
-    // 1. بحث كيو فيلم أولاً بأزراره وطريقته الأصلية وعرض النتيجة فوراً
     final qResults = await QfilmEngine.instance.searchMovies(qTrim);
     combined.addAll(qResults);
     if (onPartialResults != null && qResults.isNotEmpty) {
       onPartialResults(List<MovieItem>.from(combined));
     }
 
-    // 2. بحث سيما وبس المستقل في جزء من الثانية وإضافة نتائجه تحتها
     final mResults = await MycimaEngine.instance.searchMovies(qTrim);
     combined.addAll(mResults);
     if (onPartialResults != null && mResults.isNotEmpty) {
