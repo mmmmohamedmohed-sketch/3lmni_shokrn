@@ -38,17 +38,25 @@ class MoviesEngine {
 
     final List<MovieItem> combined = [];
 
-    final qResults = await QfilmEngine.instance.searchMovies(qTrim);
-    combined.addAll(qResults);
-    if (onPartialResults != null && qResults.isNotEmpty) {
-      onPartialResults(List<MovieItem>.from(combined));
-    }
-
-    final mResults = await MycimaEngine.instance.searchMovies(qTrim);
-    combined.addAll(mResults);
-    if (onPartialResults != null && mResults.isNotEmpty) {
-      onPartialResults(List<MovieItem>.from(combined));
-    }
+    // تشغيل المحركين معاً بالتوازي وعرض نتائج الأسرع فوراً دون انتظار
+    await Future.wait([
+      QfilmEngine.instance.searchMovies(qTrim).then((qResults) {
+        if (qResults.isNotEmpty) {
+          combined.insertAll(0, qResults);
+          if (onPartialResults != null) {
+            onPartialResults(List<MovieItem>.from(combined));
+          }
+        }
+      }),
+      MycimaEngine.instance.searchMovies(qTrim).then((mResults) {
+        if (mResults.isNotEmpty) {
+          combined.addAll(mResults);
+          if (onPartialResults != null) {
+            onPartialResults(List<MovieItem>.from(combined));
+          }
+        }
+      }),
+    ]);
 
     return combined;
   }
