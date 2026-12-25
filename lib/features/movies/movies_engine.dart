@@ -18,10 +18,7 @@ class MoviesEngine {
 
   void init() {
     QfilmEngine.instance.init();
-    // تأخير تهيئة محرك الأنمي ثانية واحدة حتى لا يتعارض مع إقلاع QFilm
-    Future.delayed(const Duration(seconds: 1), () {
-      AnimeEngine.instance.init();
-    });
+    AnimeEngine.instance.init();
   }
 
   Future<List<MovieItem>> fetchFromQfilm({int page = 1}) {
@@ -56,7 +53,6 @@ class MoviesEngine {
       return await AnimeEngine.instance.loadDetailsAndServers(url);
     }
 
-    // نفس منطق QFilm الأصلي بتاعك بالظبط بدون أي تغيير
     final primaryData = await QfilmEngine.instance.loadDetailsAndServers(url);
     final allServers =
         List<ServerItem>.from((primaryData['servers'] as List?) ?? []);
