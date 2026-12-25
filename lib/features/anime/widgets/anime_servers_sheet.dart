@@ -3,7 +3,6 @@ import '../../../core/models/media_models.dart';
 import '../../../core/player/cinema_player_screen.dart';
 import '../../../core/theme/fox_theme.dart';
 import '../anime_engine.dart';
-import '../anime_source.dart';
 
 class AnimeServersSheet extends StatefulWidget {
   final MovieItem anime;
@@ -41,10 +40,9 @@ class _AnimeServersSheetState extends State<AnimeServersSheet> {
       context,
       MaterialPageRoute(
         builder: (_) => CinemaPlayerScreen(
-          title: widget.anime.title,
-          serverIndex: srv.index,
-          sourceId: AnimeSource.id,
-          customUrl: srv.customUrl ?? widget.anime.url,
+          movie: widget.anime,
+          servers: _servers,
+          initialServerIndex: srv.index,
         ),
       ),
     );
