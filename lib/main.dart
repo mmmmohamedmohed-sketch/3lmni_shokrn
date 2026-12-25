@@ -39,19 +39,23 @@ class FoxRootShell extends StatefulWidget {
 class _FoxRootShellState extends State<FoxRootShell> {
   int _tab = 1; // يبدأ على مكتبة الأفلام مباشرة
 
+  int _resolveStackIndex() {
+    if (_tab == 0) return 0; // الرئيسية
+    if (_tab == 2) return 2; // الأنمي
+    return 1; // الأفلام (وباقي الأقسام المؤقتة)
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: FoxTheme.background,
       body: Stack(
         children: [
-          // المحرك الأول (QFilm) نشط في الخلفية بحجم 1x1 بكسل
           SizedBox(
             width: 1,
             height: 1,
             child: WebViewWidget(controller: MoviesEngine.instance.controller),
           ),
-          // المحرك الثاني (الأنمي المستقل) نشط في الخلفية بحجم 1x1 بكسل
           SizedBox(
             width: 1,
             height: 1,
@@ -59,7 +63,7 @@ class _FoxRootShellState extends State<FoxRootShell> {
                 controller: MoviesEngine.instance.secondaryController),
           ),
           IndexedStack(
-            index: _tab == 0 ? 0 : (_tab == 2 ? 2 : 1),
+            index: _resolveStackIndex(),
             children: [
               HomeScreen(onGoToMovies: () => setState(() => _tab = 1)),
               const MoviesScreen(),
