@@ -56,8 +56,8 @@ class MoviesEngine {
     return combined;
   }
 
-  Future<Map<String, dynamic>> loadDetailsAndServers({
-    required String url,
+  Future<Map<String, dynamic>> loadDetailsAndServers(
+    String url, {
     String sourceId = 'qfilm',
     String? secondaryUrl,
     String? secondarySourceId,
@@ -86,8 +86,8 @@ class MoviesEngine {
     return {'servers': allServers, 'story': story};
   }
 
-  Future<void> activateQualityAndIsolate({
-    required int serverIndex,
+  Future<void> activateQualityAndIsolate(
+    int serverIndex, {
     String sourceId = 'qfilm',
     String? customUrl,
   }) async {
