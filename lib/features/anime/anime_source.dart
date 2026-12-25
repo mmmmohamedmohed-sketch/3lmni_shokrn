@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 class AnimeSource {
   static const String id = 'egydead_anime';
   static const String host = 'tv10.egydead.live';
@@ -60,7 +58,6 @@ class AnimeSource {
   })();
   ''';
 
-  // البحث عن زر "المشاهدة والتحميل" الأحمر في صفحة تفاصيل الأنمي
   static const String findWatchButtonJs = r'''
   (function() {
     var btns = Array.from(document.querySelectorAll('a, button, form button, input[type="submit"]'));
