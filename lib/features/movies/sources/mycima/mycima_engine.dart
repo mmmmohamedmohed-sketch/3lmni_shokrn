@@ -44,15 +44,19 @@ class MycimaEngine {
               'adsterra',
               'onclickads',
               'exoclick',
-              '1xbet'
+              '1xbet',
+              'betwinner',
+              'melbet'
             ];
             if (ads.any((a) => u.contains(a))) {
               return NavigationDecision.prevent;
             }
+
             if (req.isMainFrame &&
                 !uri.host.endsWith(MycimaSource.rootDomain)) {
               return NavigationDecision.prevent;
             }
+
             return NavigationDecision.navigate;
           },
         ),
@@ -66,7 +70,7 @@ class MycimaEngine {
     }
     _loader = Completer<void>();
     await controller.loadRequest(Uri.parse(url));
-    await _loader!.future.timeout(const Duration(seconds: 7), onTimeout: () {});
+    await _loader!.future.timeout(const Duration(seconds: 8), onTimeout: () {});
     try {
       await controller.runJavaScript('window.scrollTo(0, 600);');
     } catch (_) {}
@@ -84,16 +88,24 @@ class MycimaEngine {
   Future<List<MovieItem>> searchMovies(String query) async {
     final qTrim = query.trim();
     if (qTrim.isEmpty) return [];
-    final searchUrl =
-        '${MycimaSource.baseUrl}/search.php?keywords=${Uri.encodeComponent(qTrim)}';
-    await _go(searchUrl);
+
+    await Future.delayed(const Duration(milliseconds: 350));
+
+    await _go(MycimaSource.moviesUrl);
+    try {
+      await controller.runJavaScript(MycimaSource.buildSearchScript(qTrim));
+      await Future.delayed(const Duration(milliseconds: 1800));
+    } catch (_) {}
+
     var results = await _parseCards();
+
     if (results.isEmpty) {
       final fallbackUrl =
-          '${MycimaSource.baseUrl}/?s=${Uri.encodeComponent(qTrim)}';
+          '${MycimaSource.baseUrl}/search.php?keywords=${Uri.encodeComponent(qTrim)}';
       await _go(fallbackUrl);
       results = await _parseCards();
     }
+
     return results;
   }
 
@@ -123,6 +135,22 @@ class MycimaEngine {
 
   Future<Map<String, dynamic>> loadDetailsAndServers(String url) async {
     await _go(url);
+    String activeUrl = url;
+
+    // إذا كان الرابط صفحة تفاصيل (view.php)، انتقل تلقائياً لصفحة المشاهدة (watch.php)
+    try {
+      final watchRes = await controller
+          .runJavaScriptReturningResult(MycimaSource.findWatchUrlJs);
+      String watchUrl = watchRes.toString();
+      if (watchUrl.startsWith('"') && watchUrl.endsWith('"')) {
+        watchUrl = jsonDecode(watchUrl);
+      }
+      if (watchUrl.isNotEmpty && watchUrl.startsWith('http')) {
+        activeUrl = watchUrl;
+        await _go(activeUrl);
+      }
+    } catch (_) {}
+
     List<ServerItem> allServers = [];
     String story = '';
 
@@ -134,17 +162,15 @@ class MycimaEngine {
         raw = jsonDecode(raw);
       }
       final map = jsonDecode(raw) as Map<String, dynamic>;
-
-      final rawList = (map['servers'] as List? ?? [])
+      final rawList = (map['servers'] as List?) ?? [];
+      allServers = rawList
           .map((s) => ServerItem(
                 name: s['name'],
                 index: s['index'],
-                customUrl: url,
+                customUrl: activeUrl,
                 customSourceId: MycimaSource.id,
               ))
           .toList();
-
-      allServers.addAll(rawList);
       story = map['story'] ?? '';
     } catch (_) {}
 
@@ -157,7 +183,8 @@ class MycimaEngine {
       await _go(customUrl);
     }
     try {
-      await controller.runJavaScript(MycimaSource.isolateJs(serverIndex));
+      await controller
+          .runJavaScript(MycimaSource.isolateJs(serverIndex: serverIndex));
     } catch (_) {}
   }
 }
