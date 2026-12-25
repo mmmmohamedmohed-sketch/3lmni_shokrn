@@ -5,12 +5,9 @@ class AnimeSource {
   static const String host = 'tv10.egydead.live';
   static const String rootDomain = 'egydead.live';
   static const String baseUrl = 'https://$host';
-  
-  // رابط مسلسلات الأنمي الشغال مباشرة كما طلبت
   static const String animeSeriesUrl =
       '$baseUrl/series-category/anime-series/';
 
-  // 1. سكريبت الكتابة في مربع البحث والضغط على زر البحث الفعلي في الموقع (مثل الصورة 4)
   static String buildSearchScript(String query) {
     final encoded = jsonEncode(query.trim());
     return '''
@@ -35,7 +32,6 @@ class AnimeSource {
     ''';
   }
 
-  // 2. سكريبت استخراج كروت مسلسلات الأنمي (الحلقات والمسلسلات مباشرة)
   static const String extractCardsJs = r'''
   (function() {
     var items = [], seen = new Set();
@@ -85,31 +81,28 @@ class AnimeSource {
   })();
   ''';
 
-  // 3. سكريبت الضغط على زر "المشاهدة والتحميل" الأحمر الكبير (مثل الصورة 5)
-  static const String clickWatchButtonJs = r'''
+  // الضغط على الفورم أو الزر الأحمر "المشاهده والتحميل" (يدعم POST Form و الروابط المباشرة)
+  static const String submitWatchFormJs = r'''
   (function() {
     window.open = function() { return null; };
-    var btns = Array.from(document.querySelectorAll('a, button, form button, input[type="submit"], div[class*="watch"], span'));
+    var btns = Array.from(document.querySelectorAll('button, input[type="submit"], a'));
     var watchBtn = btns.find(function(b) {
       var t = (b.innerText || b.value || '').trim();
       return t.includes('المشاهده والتحميل') || t.includes('المشاهدة والتحميل');
     });
     if (watchBtn) {
-      if (watchBtn.href && watchBtn.href.startsWith('http')) {
-        return JSON.stringify({ type: 'url', value: watchBtn.href });
+      var form = watchBtn.closest('form');
+      if (form) {
+        form.submit();
+        return 'FORM_SUBMITTED';
       }
       watchBtn.click();
-      var parentA = watchBtn.closest('a');
-      if (parentA && parentA.href) {
-        return JSON.stringify({ type: 'url', value: parentA.href });
-      }
-      return JSON.stringify({ type: 'clicked', value: '' });
+      return 'CLICKED';
     }
-    return JSON.stringify({ type: 'none', value: '' });
+    return 'NONE';
   })();
   ''';
 
-  // 4. سكريبت استخراج السيرفرات بعد فتح صفحة المشاهدة
   static const String extractServersJs = r'''
   (function() {
     window.open = function() { return null; };
@@ -141,7 +134,6 @@ class AnimeSource {
   })();
   ''';
 
-  // 5. سكريبت تشغيل السيرفر وعزل المشغل وإخفاء إعلانات 1XBET نهائياً
   static String isolateJs({int serverIndex = 0}) {
     return '''
     (function() {
