@@ -2,9 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/models/media_models.dart';
 import '../../core/theme/fox_theme.dart';
-import '../movies/widgets/movie_card_widget.dart';
-import '../movies/widgets/servers_sheet.dart';
 import 'anime_engine.dart';
+import 'widgets/anime_card_widget.dart';
+import 'widgets/anime_servers_sheet.dart';
 
 class AnimeScreen extends StatefulWidget {
   const AnimeScreen({super.key});
@@ -88,7 +88,7 @@ class _AnimeScreenState extends State<AnimeScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => ServersSheet(movie: item),
+      builder: (_) => AnimeServersSheet(anime: item),
     );
   }
 
@@ -145,7 +145,8 @@ class _AnimeScreenState extends State<AnimeScreen> {
                 decoration: InputDecoration(
                   hintText: 'ابحث في الأنمي...',
                   hintStyle: const TextStyle(color: Colors.white38),
-                  prefixIcon: const Icon(Icons.search_rounded, color: FoxTheme.foxOrange),
+                  prefixIcon:
+                      const Icon(Icons.search_rounded, color: FoxTheme.foxOrange),
                   suffixIcon: _searchCtrl.text.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.close, color: Colors.white54),
@@ -187,8 +188,8 @@ class _AnimeScreenState extends State<AnimeScreen> {
                             mainAxisSpacing: 12,
                           ),
                           itemCount: _animeList.length,
-                          itemBuilder: (_, i) => MovieCardWidget(
-                            movie: _animeList[i],
+                          itemBuilder: (_, i) => AnimeCardWidget(
+                            anime: _animeList[i],
                             onTap: () => _openAnime(_animeList[i]),
                           ),
                         ),
