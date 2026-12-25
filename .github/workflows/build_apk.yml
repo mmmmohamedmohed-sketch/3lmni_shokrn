@@ -29,12 +29,6 @@ jobs:
       - name: Generate Android Structure
         run: flutter create . --org com.foxmovie.app
 
-      - name: Add Google & JitPack Mirrors to Prevent 429
-        run: |
-          if [ -f "android/settings.gradle.kts" ]; then
-            sed -i 's/mavenCentral()/google()\n        mavenCentral()\n        maven { url = uri("https:\/\/https://googleapis.com\/maven2") }/g' android/settings.gradle.kts
-          fi
-
       - name: Get Packages
         run: flutter pub get
 
