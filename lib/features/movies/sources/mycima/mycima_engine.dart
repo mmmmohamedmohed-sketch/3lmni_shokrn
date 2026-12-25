@@ -66,7 +66,11 @@ class MycimaEngine {
     }
     _loader = Completer<void>();
     await controller.loadRequest(Uri.parse(url));
-    await _loader!.future.timeout(const Duration(seconds: 8), onTimeout: () {});
+    await _loader!.future.timeout(const Duration(seconds: 7), onTimeout: () {});
+    try {
+      await controller.runJavaScript('window.scrollTo(0, 600);');
+    } catch (_) {}
+    await Future.delayed(const Duration(milliseconds: 1100));
   }
 
   Future<List<MovieItem>> fetchMovies({int page = 1}) async {
