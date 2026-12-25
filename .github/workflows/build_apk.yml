@@ -10,15 +10,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          cache: true
+
+      - name: Cache Gradle & Maven
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Generate Android Structure
         run: flutter create . --org com.foxmovie.app
+
+      - name: Add Google & JitPack Mirrors to Prevent 429
+        run: |
+          if [ -f "android/settings.gradle.kts" ]; then
+            sed -i 's/mavenCentral()/google()\n        mavenCentral()\n        maven { url = uri("https:\/\/https://googleapis.com\/maven2") }/g' android/settings.gradle.kts
+          fi
+
       - name: Get Packages
         run: flutter pub get
+
       - name: Build Release APK
         run: flutter build apk --release
+
       - uses: actions/upload-artifact@v4
         with:
           name: fox-movie-clean-apk
