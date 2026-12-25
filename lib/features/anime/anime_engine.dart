@@ -31,7 +31,6 @@ class AnimeEngine {
           },
           onNavigationRequest: (req) {
             final u = req.url.toLowerCase();
-            // حظر جميع الإعلانات والنوافذ المنبثقة (مثل 1XBET)
             const ads = [
               '1xbet',
               'betwinner',
@@ -43,9 +42,7 @@ class AnimeEngine {
               'propellerads',
               'adsterra',
               'exoclick',
-              'onclickads',
-              'trafficjunky',
-              'juicyads'
+              'onclickads'
             ];
             if (ads.any((a) => u.contains(a))) {
               return NavigationDecision.prevent;
@@ -82,7 +79,6 @@ class AnimeEngine {
     final qTrim = query.trim();
     if (qTrim.isEmpty) return [];
 
-    // فتح صفحة الأنمي أولاً ثم استخدام مربع البحث الفعلي في الموقع (كما في الصورة 4)
     await _go(AnimeSource.animeSeriesUrl);
     try {
       if (_loader != null && !_loader!.isCompleted) {
@@ -92,7 +88,7 @@ class AnimeEngine {
       await controller.runJavaScript(AnimeSource.buildSearchScript(qTrim));
       await _loader!.future
           .timeout(const Duration(seconds: 7), onTimeout: () {});
-      await Future.delayed(const Duration(milliseconds: 1200));
+      await Future.delayed(const Duration(milliseconds: 1100));
     } catch (_) {}
 
     return _parseCards();
@@ -124,24 +120,19 @@ class AnimeEngine {
 
   Future<Map<String, dynamic>> loadDetailsAndServers(String url) async {
     await _go(url);
-    String activeUrl = url;
 
-    // الضغط على الزر الأحمر الكبير "المشاهده والتحميل" (مثل الصورة 5)
+    // إرسال الفورم الخاص بالزر الأحمر "المشاهده والتحميل" وانتظار تحميل صفحة السيرفرات
     try {
-      final btnRes = await controller
-          .runJavaScriptReturningResult(AnimeSource.clickWatchButtonJs);
-      String rawBtn = btnRes.toString();
-      if (rawBtn.startsWith('"') && rawBtn.endsWith('"')) {
-        rawBtn = jsonDecode(rawBtn);
+      if (_loader != null && !_loader!.isCompleted) {
+        _loader!.complete();
       }
-      final btnMap = jsonDecode(rawBtn) as Map<String, dynamic>;
-      if (btnMap['type'] == 'url' && (btnMap['value'] as String).isNotEmpty) {
-        activeUrl = btnMap['value'];
-        await _go(activeUrl);
-      } else if (btnMap['type'] == 'clicked') {
-        await Future.delayed(const Duration(milliseconds: 2000));
-        final current = await controller.currentUrl();
-        if (current != null && current.isNotEmpty) activeUrl = current;
+      _loader = Completer<void>();
+      final action = await controller
+          .runJavaScriptReturningResult(AnimeSource.submitWatchFormJs);
+      if (!action.toString().contains('NONE')) {
+        await _loader!.future
+            .timeout(const Duration(seconds: 7), onTimeout: () {});
+        await Future.delayed(const Duration(milliseconds: 1200));
       }
     } catch (_) {}
 
@@ -161,7 +152,8 @@ class AnimeEngine {
           .map((s) => ServerItem(
                 name: s['name'],
                 index: s['index'],
-                customUrl: activeUrl,
+                // نترك customUrl فارغاً لأن الـ WebView واقف بالفعل على صفحة السيرفرات المفتوحة
+                customUrl: '',
                 customSourceId: AnimeSource.id,
               ))
           .toList();
