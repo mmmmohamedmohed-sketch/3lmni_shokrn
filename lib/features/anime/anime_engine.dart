@@ -31,6 +31,7 @@ class AnimeEngine {
           },
           onNavigationRequest: (req) {
             final u = req.url.toLowerCase();
+            // حظر جميع الإعلانات والنوافذ المنبثقة (مثل 1XBET)
             const ads = [
               '1xbet',
               'betwinner',
@@ -41,7 +42,10 @@ class AnimeEngine {
               'popcash',
               'propellerads',
               'adsterra',
-              'exoclick'
+              'exoclick',
+              'onclickads',
+              'trafficjunky',
+              'juicyads'
             ];
             if (ads.any((a) => u.contains(a))) {
               return NavigationDecision.prevent;
@@ -61,15 +65,15 @@ class AnimeEngine {
     await controller.loadRequest(Uri.parse(url));
     await _loader!.future.timeout(const Duration(seconds: 8), onTimeout: () {});
     try {
-      await controller.runJavaScript('window.scrollTo(0, 600);');
+      await controller.runJavaScript('window.scrollTo(0, 700);');
     } catch (_) {}
-    await Future.delayed(const Duration(milliseconds: 1000));
+    await Future.delayed(const Duration(milliseconds: 900));
   }
 
   Future<List<MovieItem>> fetchAnime({int page = 1}) async {
     final target = page == 1
-        ? AnimeSource.animeMoviesUrl
-        : '${AnimeSource.animeMoviesUrl}page/$page/';
+        ? AnimeSource.animeSeriesUrl
+        : '${AnimeSource.animeSeriesUrl}page/$page/';
     await _go(target);
     return _parseCards();
   }
@@ -77,7 +81,20 @@ class AnimeEngine {
   Future<List<MovieItem>> searchAnime(String query) async {
     final qTrim = query.trim();
     if (qTrim.isEmpty) return [];
-    await _go(AnimeSource.buildSearchUrl(qTrim));
+
+    // فتح صفحة الأنمي أولاً ثم استخدام مربع البحث الفعلي في الموقع (كما في الصورة 4)
+    await _go(AnimeSource.animeSeriesUrl);
+    try {
+      if (_loader != null && !_loader!.isCompleted) {
+        _loader!.complete();
+      }
+      _loader = Completer<void>();
+      await controller.runJavaScript(AnimeSource.buildSearchScript(qTrim));
+      await _loader!.future
+          .timeout(const Duration(seconds: 7), onTimeout: () {});
+      await Future.delayed(const Duration(milliseconds: 1200));
+    } catch (_) {}
+
     return _parseCards();
   }
 
@@ -96,7 +113,7 @@ class AnimeEngine {
                 poster: e['poster'] ?? '',
                 url: e['url'] ?? '',
                 year: e['year'] ?? '2026',
-                quality: e['quality'] ?? 'HD',
+                quality: e['quality'] ?? 'أنمي',
                 sourceId: AnimeSource.id,
               ))
           .toList();
@@ -109,10 +126,10 @@ class AnimeEngine {
     await _go(url);
     String activeUrl = url;
 
-    // الضغط التلقائي على زر "المشاهدة والتحميل" الأحمر للوصول للسيرفرات
+    // الضغط على الزر الأحمر الكبير "المشاهده والتحميل" (مثل الصورة 5)
     try {
       final btnRes = await controller
-          .runJavaScriptReturningResult(AnimeSource.findWatchButtonJs);
+          .runJavaScriptReturningResult(AnimeSource.clickWatchButtonJs);
       String rawBtn = btnRes.toString();
       if (rawBtn.startsWith('"') && rawBtn.endsWith('"')) {
         rawBtn = jsonDecode(rawBtn);
@@ -122,7 +139,7 @@ class AnimeEngine {
         activeUrl = btnMap['value'];
         await _go(activeUrl);
       } else if (btnMap['type'] == 'clicked') {
-        await Future.delayed(const Duration(milliseconds: 1800));
+        await Future.delayed(const Duration(milliseconds: 2000));
         final current = await controller.currentUrl();
         if (current != null && current.isNotEmpty) activeUrl = current;
       }
