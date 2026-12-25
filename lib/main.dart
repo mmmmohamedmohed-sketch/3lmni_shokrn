@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'core/theme/fox_theme.dart';
+import 'features/anime/anime_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/movies/movies_engine.dart';
 import 'features/movies/movies_screen.dart';
@@ -44,13 +45,13 @@ class _FoxRootShellState extends State<FoxRootShell> {
       backgroundColor: FoxTheme.background,
       body: Stack(
         children: [
-          // المحرك الأول (Qfilm) نشط في الخلفية بحجم 1x1 بكسل
+          // المحرك الأول (QFilm) نشط في الخلفية بحجم 1x1 بكسل
           SizedBox(
             width: 1,
             height: 1,
             child: WebViewWidget(controller: MoviesEngine.instance.controller),
           ),
-          // المحرك الثاني (سيما وبس) نشط بشكل مستقل تماماً بحجم 1x1 بكسل
+          // المحرك الثاني (الأنمي المستقل) نشط في الخلفية بحجم 1x1 بكسل
           SizedBox(
             width: 1,
             height: 1,
@@ -58,10 +59,11 @@ class _FoxRootShellState extends State<FoxRootShell> {
                 controller: MoviesEngine.instance.secondaryController),
           ),
           IndexedStack(
-            index: _tab == 0 ? 0 : 1,
+            index: _tab == 0 ? 0 : (_tab == 2 ? 2 : 1),
             children: [
               HomeScreen(onGoToMovies: () => setState(() => _tab = 1)),
               const MoviesScreen(),
+              const AnimeScreen(),
             ],
           ),
         ],
@@ -88,6 +90,8 @@ class _FoxRootShellState extends State<FoxRootShell> {
             BottomNavigationBarItem(
                 icon: Icon(Icons.movie_rounded), label: 'الأفلام'),
             BottomNavigationBarItem(
+                icon: Icon(Icons.animation_rounded), label: 'الأنمي'),
+            BottomNavigationBarItem(
                 icon: Icon(Icons.local_fire_department_rounded),
                 label: 'الأحدث'),
             BottomNavigationBarItem(
@@ -100,4 +104,3 @@ class _FoxRootShellState extends State<FoxRootShell> {
     );
   }
 }
-
