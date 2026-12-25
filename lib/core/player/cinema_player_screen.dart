@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../../features/anime/anime_source.dart';
 import '../../features/movies/movies_engine.dart';
 import '../models/media_models.dart';
 import '../theme/fox_theme.dart';
@@ -28,8 +29,8 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
   @override
   void initState() {
     super.initState();
-    _currentListPos = widget.servers
-        .indexWhere((s) => s.index == widget.initialServerIndex);
+    _currentListPos =
+        widget.servers.indexWhere((s) => s.index == widget.initialServerIndex);
     if (_currentListPos == -1) _currentListPos = 0;
 
     SystemChrome.setPreferredOrientations([
@@ -49,9 +50,10 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
   }
 
   WebViewController get _activeController {
-    return _activeSourceId == 'mycima'
-        ? MoviesEngine.instance.secondaryController
-        : MoviesEngine.instance.controller;
+    if (_activeSourceId == AnimeSource.id) {
+      return MoviesEngine.instance.secondaryController;
+    }
+    return MoviesEngine.instance.controller;
   }
 
   Future<void> _activateCurrent() async {
@@ -94,16 +96,17 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
               const Text(
                 'اختر الجودة أو السيرفر',
                 style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold),
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 12),
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: widget.servers.length,
-                  separatorBuilder: (_, i) =>
+                  separatorBuilder: (_, __) =>
                       const Divider(color: Colors.white12),
                   itemBuilder: (_, i) {
                     final s = widget.servers[i];
@@ -216,9 +219,10 @@ class _CinemaPlayerScreenState extends State<CinemaPlayerScreen> {
                         label: const Text(
                           'الجودات والسيرفرات',
                           style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold),
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         onPressed: _openQualityPicker,
                       ),
