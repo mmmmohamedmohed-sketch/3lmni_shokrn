@@ -44,11 +44,18 @@ class _FoxRootShellState extends State<FoxRootShell> {
       backgroundColor: FoxTheme.background,
       body: Stack(
         children: [
-          // المحرك الخفي نشط في الخلفية بحجم 1x1 بكسل
+          // المحرك الأول (Qfilm) نشط في الخلفية بحجم 1x1 بكسل
           SizedBox(
             width: 1,
             height: 1,
             child: WebViewWidget(controller: MoviesEngine.instance.controller),
+          ),
+          // المحرك الثاني (سيما وبس) نشط بشكل مستقل تماماً بحجم 1x1 بكسل
+          SizedBox(
+            width: 1,
+            height: 1,
+            child: WebViewWidget(
+                controller: MoviesEngine.instance.secondaryController),
           ),
           IndexedStack(
             index: _tab == 0 ? 0 : 1,
@@ -72,17 +79,25 @@ class _FoxRootShellState extends State<FoxRootShell> {
           unselectedItemColor: Colors.white54,
           currentIndex: _tab,
           type: BottomNavigationBarType.fixed,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+          selectedLabelStyle:
+              const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
           onTap: (i) => setState(() => _tab = i),
           items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
-            BottomNavigationBarItem(icon: Icon(Icons.movie_rounded), label: 'الأفلام'),
-            BottomNavigationBarItem(icon: Icon(Icons.local_fire_department_rounded), label: 'الأحدث'),
-            BottomNavigationBarItem(icon: Icon(Icons.tv_rounded), label: 'المسلسلات'),
-            BottomNavigationBarItem(icon: Icon(Icons.workspace_premium_rounded), label: 'اشتراك'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.movie_rounded), label: 'الأفلام'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.local_fire_department_rounded),
+                label: 'الأحدث'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.tv_rounded), label: 'المسلسلات'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.workspace_premium_rounded), label: 'اشتراك'),
           ],
         ),
       ),
     );
   }
 }
+
